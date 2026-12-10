@@ -1,3 +1,5 @@
+import { getImageUrl } from "../../utils/images";
+import { deploymentPath } from "../../utils/deployment";
 import { Outlet, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 
@@ -18,7 +20,7 @@ export default function Layout() {
                                 <Link to="/reviews" className="hover:underline">My Reviews</Link>
                                 <Link to="/profile" className="hover:underline">Profile</Link>
 
-                                {(user?.role === 'MODERATOR' || user?.role === 'ANALYST') && (
+                                {(user?.role === 'MODERATOR') && (
                                     <Link to="/moderate/reviews" className="hover:underline">Moderate Reviews</Link>
                                 )}
                                 {user?.role === 'MODERATOR' && (
@@ -30,7 +32,7 @@ export default function Layout() {
                                 <Link to="/favourites" className="hover:underline">Favourites</Link>
 
                                 <Link to="/profile" className="inline-flex items-center">
-                                    <img src={user?.avatarUrl || '/default-avatar.png'} alt="Avatar" className="w-12 h-12 rounded-full object-cover" />
+                                    <img src={getImageUrl(user?.avatarUrl) || deploymentPath("/default-avatar.png")} alt="Avatar" className="w-12 h-12 rounded-full object-cover" />
                                 </Link>
                                 <button onClick={logout} className="bg-red-600 px-3 py-1 rounded">Logout</button>
                             </>

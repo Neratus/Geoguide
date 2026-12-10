@@ -87,7 +87,7 @@ func setupPostgresForMain(baseConnStr, migrationsPath string) (*pgxpool.Pool, fu
 }
 
 func TestMain(m *testing.M) {
-	cfg, err := configPkg.LoadTest()
+	cfg, err := configPkg.LoadIsolatedTest()
 	if err != nil {
 		log.Fatalf("Failed to load test config: %v", err)
 	}

@@ -1,11 +1,11 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
-	"path/filepath"
-	"strings"
+	"net/http"
 
 	"github.com/Neratus/geoguide/internal/domain"
 	"github.com/Neratus/geoguide/internal/domain/interfaces"
@@ -27,17 +27,23 @@ func NewUploadAvatarUseCase(userRepo interfaces.UserRepository, fileRepo interfa
 	}
 }
 
-func (uc *UploadAvatarUseCase) Execute(ctx context.Context, userID domain.UserID, reader io.Reader, size int64, filename, contentType string) (string, error) {
+func (uc *UploadAvatarUseCase) Execute(ctx context.Context, userID domain.UserID, reader io.Reader, size int64, _ string, contentType string) (string, error) {
 	uc.logger.Info("uploading avatar", "user_id", userID)
 
-	if contentType != "image/jpeg" && contentType != "image/png" && contentType != "image/webp" {
+	const maxAvatarSize = 5 << 20
+	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[contentType]
+	if ext == "" || size <= 0 || size > maxAvatarSize {
 		return "", usecase_errors.ErrInvalidImageType
 	}
-
-	ext := strings.ToLower(filepath.Ext(filename))
+	data, err := io.ReadAll(io.LimitReader(reader, maxAvatarSize+1))
+	if err != nil {
+		return "", err
+	}
+	if int64(len(data)) != size || len(data) > maxAvatarSize || http.DetectContentType(data) != contentType {
+		return "", usecase_errors.ErrInvalidImageType
+	}
 	objectName := uuid.UUID(userID).String() + ext
-
-	err := uc.fileRepo.UploadFile(ctx, objectName, reader, size, contentType)
+	err = uc.fileRepo.UploadFile(ctx, objectName, bytes.NewReader(data), int64(len(data)), contentType)
 	if err != nil {
 		uc.logger.Error("failed to upload avatar", "error", err)
 		return "", err

@@ -23,7 +23,7 @@ func derefString(s *string) string {
 
 func derefStringSlice(s *[]string) []string {
 	if s == nil {
-		return []string{}
+		return nil
 	}
 	return *s
 }

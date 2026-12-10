@@ -27,6 +27,8 @@ go.work.sum
 
 # env file
 .env
+.env.*
+!.env.smtp.example
 
 # Editor/IDE
 # .idea/
@@ -46,3 +48,8 @@ build
 test.txt
 .42c
 .scannerwork
+# TIOPO test outputs (not benchmark evidence)
+/allure-results-*/
+/coverage/
+/allure-history/
+/scripts/tiopo/__pycache__/

@@ -18,36 +18,21 @@ INSERT INTO "User" (
 RETURNING "id";
 
 -- name: FindUserByID :one
-SELECT "id", "role", "username", "email", "password_hash",
-       "phone", "registered_at", "birth_date", "country_of_residence",
-       "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled",
-       "two_factor_secret", "backup_codes"
+SELECT *
 FROM "User"
 WHERE "id" = $1
 LIMIT 1;
 
 -- name: FindUserByUsername :one
-SELECT "id", "role", "username", "email", "password_hash",
-       "phone", "registered_at", "birth_date", "country_of_residence",
-       "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled",
-       "two_factor_secret", "backup_codes"
+SELECT *
 FROM "User"
 WHERE "username" = $1
 LIMIT 1;
 
 -- name: FindUserByEmail :one
-SELECT "id", "role", "username", "email", "password_hash",
-       "phone", "registered_at", "birth_date", "country_of_residence",
-       "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled",
-       "two_factor_secret", "backup_codes"
+SELECT *
 FROM "User"
-WHERE "email" = $1
+WHERE lower(btrim("email")) = lower(btrim($1::text))
 LIMIT 1;
 
 -- name: UpdateUser :exec
@@ -58,6 +43,7 @@ SET
     "email" = $4,
     "password_hash" = $5,
     "phone" = $6,
+    "phone_verified" = CASE WHEN "phone" IS DISTINCT FROM $6::varchar THEN false ELSE "phone_verified" END,
     "birth_date" = $7,
     "country_of_residence" = $8,
     "avatar_url" = $9,
@@ -137,10 +123,7 @@ ORDER BY last_active DESC
 LIMIT sqlc.arg('limit')::int;
 
 -- name: FindAllUsers :many
-SELECT "id", "role", "username", "email", "password_hash", "phone", "registered_at", "birth_date",
-       "country_of_residence", "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled", "two_factor_secret", "backup_codes"
+SELECT *
 FROM "User"
 WHERE ($1::text = '' OR username ILIKE '%' || $1 || '%' OR email ILIKE '%' || $1 || '%')
 ORDER BY registered_at DESC

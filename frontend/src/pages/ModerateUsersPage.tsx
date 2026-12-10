@@ -15,7 +15,7 @@ export default function ModerateUsersPage() {
             const data = await getUsers({ limit: 100 });
             setUsers(data);
         } catch (err: any) {
-            console.error(err);
+            console.error("Request failed");
             setError(err.response?.data?.error || 'Failed to load users');
         } finally {
             setLoading(false);

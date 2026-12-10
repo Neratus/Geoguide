@@ -4,7 +4,9 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"log"
@@ -18,17 +20,21 @@ import (
 	"github.com/Neratus/geoguide/internal/domain"
 	"github.com/Neratus/geoguide/internal/domain/interfaces"
 	"github.com/Neratus/geoguide/internal/mocks/builders"
+	"github.com/Neratus/geoguide/internal/pkg/jwt"
+	"github.com/Neratus/geoguide/internal/pkg/security"
 	configPkg "github.com/Neratus/geoguide/internal/repository/config"
 	postgreSQL "github.com/Neratus/geoguide/internal/repository/postgres/sqlc"
 	session_repo "github.com/Neratus/geoguide/internal/repository/session"
 	user_repo "github.com/Neratus/geoguide/internal/repository/user"
 	usecase_errors "github.com/Neratus/geoguide/internal/usecase"
 	"github.com/Neratus/geoguide/internal/usecase/auth"
+	"github.com/Neratus/geoguide/internal/usecase/authsession"
 	"github.com/go-redis/redis/v8"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pquerna/otp/totp"
 	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
 )
@@ -91,7 +97,7 @@ func setupPostgresForMain(baseConnStr, migrationsPath string) (*pgxpool.Pool, fu
 }
 
 func TestMain(m *testing.M) {
-	cfg, err := configPkg.LoadTest()
+	cfg, err := configPkg.LoadIsolatedTest()
 	if err != nil {
 		log.Fatalf("Failed to load test config: %v", err)
 	}
@@ -219,121 +225,100 @@ func (s *staticStub) GetFileURL(ctx context.Context, fileID string) (string, err
 	return "https://cdn.example.com/" + fileID, nil
 }
 
-func TestRegisterUserUseCase_Integration(t *testing.T) {
+func TestRegisterAndVerify_Integration(t *testing.T) {
 	ctx := context.Background()
-	logger := newTestLogger()
-	userRepo := setupTest(t)
-	notifier := &notifierSpy{}
-	taskQueue := &taskQueueSpy{}
-	rateLimiter := &allowAllRateLimiter{}
-
-	uc := auth.NewRegisterUserUseCase(userRepo, testSession, notifier, taskQueue, logger, rateLimiter)
-
-	t.Run("Success_Register", func(t *testing.T) {
-		req := dto.RegisterUserRequest{
-			Username: "newuser_int",
-			Email:    "new_int@example.com",
-			Password: "StrongPass123!",
-		}
-
-		resp, err := uc.Execute(ctx, req)
-
-		require.NoError(t, err)
-		require.Equal(t, "verification codes sent", resp.Message)
-		require.True(t, taskQueue.PublishCalled)
-		require.Len(t, taskQueue.PublishedTasks, 1)
-
-		savedUser, err := userRepo.FindByEmail(ctx, req.Email)
-		require.NoError(t, err)
-		require.Equal(t, "newuser_int", savedUser.GetUsername())
-		require.False(t, savedUser.IsEmailVerified())
-	})
-
-	t.Run("Error_UserAlreadyExists", func(t *testing.T) {
-		existingUser := builders.NewUserBuilder().
-			WithUsername("existing_user").
-			WithEmail("exist@example.com").
-			Build()
-		require.NoError(t, userRepo.Save(ctx, existingUser))
-
-		req := dto.RegisterUserRequest{
-			Username: "newuser2",
-			Email:    "exist@example.com",
-			Password: "StrongPass123!",
-		}
-
-		resp, err := uc.Execute(ctx, req)
-
-		require.ErrorIs(t, err, usecase_errors.ErrUserAlreadyExists)
-		require.Nil(t, resp)
-	})
-
-	t.Run("Error_RateLimited", func(t *testing.T) {
-		ucRestricted := auth.NewRegisterUserUseCase(
-			userRepo, testSession, notifier, taskQueue, logger, &restrictedRateLimiter{},
-		)
-
-		req := dto.RegisterUserRequest{
-			Username: "spammer",
-			Email:    "spam@example.com",
-			Password: "StrongPass123!",
-		}
-
-		resp, err := ucRestricted.Execute(ctx, req)
-
-		require.ErrorIs(t, err, usecase_errors.ErrTooManyAttempts)
-		require.Nil(t, resp)
-	})
+	repo := setupTest(t)
+	crypto, key := testVerificationCrypto(t)
+	service, err := auth.NewVerificationService(repo, crypto)
+	require.NoError(t, err)
+	uc := auth.NewRegisterUserUseCase(service, newTestLogger(), &allowAllRateLimiter{}, key)
+	verify := auth.NewVerifyContactUseCase(service, &allowAllRateLimiter{}, key)
+	req := dto.RegisterUserRequest{Username: "registration_test", Email: "registration@example.com"}
+	res, err := uc.Execute(ctx, req)
+	require.NoError(t, err)
+	pending, err := repo.FindByID(ctx, res.ID)
+	require.NoError(t, err)
+	require.False(t, pending.IsEmailVerified())
+	require.NotEmpty(t, pending.GetPasswordHash())
+	initialHash := pending.GetPasswordHash()
+	require.Error(t, domain.ComparePassword(initialHash, "owner test passphrase"))
+	db := stdlib.OpenDB(*testPool.Config().ConnConfig)
+	defer db.Close()
+	accounts, err := user_repo.NewPostgresAuthAccountReader(db)
+	require.NoError(t, err)
+	signer, err := jwt.NewAccessSigner(bytes.Repeat([]byte{4}, 32))
+	require.NoError(t, err)
+	sessions, err := authsession.New(testSession, accounts, signer)
+	require.NoError(t, err)
+	state, err := sessions.Account(ctx, res.ID)
+	require.NoError(t, err)
+	_, err = sessions.Issue(ctx, res.ID, state.AuthVersion, false)
+	require.ErrorIs(t, err, authsession.ErrUnauthorized)
+	_, err = uc.Execute(ctx, req)
+	require.ErrorIs(t, err, usecase_errors.ErrUserAlreadyExists)
+	job, err := repo.ClaimVerification(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, job)
+	require.Equal(t, res.VerificationID, job.ChallengeID)
+	code, err := crypto.DecryptOTP(job.ID, security.OTPBinding{ChallengeID: job.ChallengeID, UserID: job.UserID, Channel: string(job.Channel), Contact: job.Contact, Purpose: string(job.Purpose)}, job.Payload)
+	require.NoError(t, err)
+	wrong := "000000"
+	if code == wrong {
+		wrong = "111111"
+	}
+	input := dto.VerifyContactRequest{VerificationID: res.VerificationID, Code: wrong, NewPassword: "owner test passphrase"}
+	require.ErrorIs(t, verify.Execute(ctx, input), usecase_errors.ErrInvalidVerificationCode)
+	pending, err = repo.FindByID(ctx, res.ID)
+	require.NoError(t, err)
+	require.False(t, pending.IsEmailVerified())
+	require.Equal(t, initialHash, pending.GetPasswordHash())
+	input.Code = code
+	missingPassword := input
+	missingPassword.NewPassword = ""
+	require.ErrorIs(t, verify.Execute(ctx, missingPassword), usecase_errors.ErrInvalidRegistration)
+	require.NoError(t, verify.Execute(ctx, input))
+	require.Error(t, verify.Execute(ctx, input))
+	user, err := repo.FindByID(ctx, res.ID)
+	require.NoError(t, err)
+	require.True(t, user.IsEmailVerified())
+	require.NoError(t, domain.ComparePassword(user.GetPasswordHash(), input.NewPassword))
+	require.NotEqual(t, initialHash, user.GetPasswordHash())
 }
 
-func TestVerifyContactUseCase_Integration(t *testing.T) {
+func TestPendingRegistrationRecovery_Integration(t *testing.T) {
 	ctx := context.Background()
-	logger := newTestLogger()
-	userRepo := setupTest(t)
-	notifier := &notifierSpy{}
-	taskQueue := &taskQueueSpy{}
-
-	registerUC := auth.NewRegisterUserUseCase(
-		userRepo, testSession, notifier, taskQueue, logger, &allowAllRateLimiter{},
-	)
-	verifyUC := auth.NewVerifyContactUseCase(userRepo, testSession, notifier, taskQueue, logger)
-
-	t.Run("Success_VerifyEmail", func(t *testing.T) {
-		registerReq := dto.RegisterUserRequest{
-			Username: "verify_user",
-			Email:    "verify@example.com",
-			Password: "StrongPass123!",
-		}
-		_, err := registerUC.Execute(ctx, registerReq)
-		require.NoError(t, err)
-
-		user, err := userRepo.FindByEmail(ctx, registerReq.Email)
-		require.NoError(t, err)
-
-		var code string
-		prefix := "verif:" + user.GetId().String() + ":"
-		iter := testRedisClient.Scan(ctx, 0, prefix+"*", 10).Iterator()
-		for iter.Next(ctx) {
-			val, err := testRedisClient.Get(ctx, iter.Val()).Result()
-			if err == nil {
-				code = val
-				break
-			}
-		}
-		require.NoError(t, iter.Err())
-		require.NotEmpty(t, code, "registration must save verification code into Redis")
-
-		verifyReq := dto.VerifyContactRequest{
-			UserID:  user.GetId(),
-			Contact: user.GetEmail(),
-			Code:    code,
-		}
-		require.NoError(t, verifyUC.Execute(ctx, verifyReq))
-
-		updatedUser, err := userRepo.FindByID(ctx, user.GetId())
-		require.NoError(t, err)
-		require.True(t, updatedUser.IsEmailVerified())
-	})
+	repo := setupTest(t)
+	crypto, key := testVerificationCrypto(t)
+	service, err := auth.NewVerificationService(repo, crypto)
+	require.NoError(t, err)
+	register := auth.NewRegisterUserUseCase(service, newTestLogger(), &allowAllRateLimiter{}, key)
+	recovery := auth.NewPasswordResetUseCase(service, &allowAllRateLimiter{}, key)
+	verify := auth.NewVerifyContactUseCase(service, &allowAllRateLimiter{}, key)
+	res, err := register.Execute(ctx, dto.RegisterUserRequest{Username: "pending_recovery", Email: "pending@example.com"})
+	require.NoError(t, err)
+	registration, err := repo.ClaimVerification(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, registration)
+	require.Equal(t, res.VerificationID, registration.ChallengeID)
+	oldCode, err := crypto.DecryptOTP(registration.ID, security.OTPBinding{ChallengeID: registration.ChallengeID, UserID: registration.UserID, Channel: registration.Channel, Contact: registration.Contact, Purpose: registration.Purpose}, registration.Payload)
+	require.NoError(t, err)
+	resetID, err := recovery.Request(ctx, res.Email)
+	require.NoError(t, err)
+	job, err := repo.ClaimVerification(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, job)
+	require.Equal(t, resetID, job.ChallengeID)
+	require.Equal(t, string(domain.VerificationPurposeReset), job.Purpose)
+	code, err := crypto.DecryptOTP(job.ID, security.OTPBinding{ChallengeID: job.ChallengeID, UserID: job.UserID, Channel: job.Channel, Contact: job.Contact, Purpose: job.Purpose}, job.Payload)
+	require.NoError(t, err)
+	password := "recovered test passphrase"
+	require.NoError(t, recovery.Reset(ctx, resetID, code, password))
+	user, err := repo.FindByID(ctx, res.ID)
+	require.NoError(t, err)
+	require.True(t, user.IsEmailVerified())
+	require.NoError(t, domain.ComparePassword(user.GetPasswordHash(), password))
+	require.ErrorIs(t, verify.Execute(ctx, dto.VerifyContactRequest{VerificationID: res.VerificationID, Code: oldCode, NewPassword: "another test passphrase"}), usecase_errors.ErrInvalidVerificationCode)
+	require.ErrorIs(t, recovery.Reset(ctx, resetID, code, "another test passphrase"), usecase_errors.ErrInvalidVerificationCode)
 }
 
 func TestGetUserProfileUseCase_Integration(t *testing.T) {
@@ -439,27 +424,87 @@ func TestUpdateUserProfileUseCase_Integration(t *testing.T) {
 
 func TestLogoutUseCase_Integration(t *testing.T) {
 	ctx := context.Background()
-	logger := newTestLogger()
+	repo := setupTest(t)
+	user := builders.NewUserBuilder().Build()
+	require.NoError(t, repo.Save(ctx, user))
+	require.NoError(t, repo.UpdateEmailVerified(ctx, user.GetId(), true))
+	db := stdlib.OpenDB(*testPool.Config().ConnConfig)
+	defer db.Close()
+	accounts, err := user_repo.NewPostgresAuthAccountReader(db)
+	require.NoError(t, err)
+	signer, err := jwt.NewAccessSigner(bytes.Repeat([]byte{4}, 32))
+	require.NoError(t, err)
+	sessions, err := authsession.New(testSession, accounts, signer)
+	require.NoError(t, err)
+	state, err := sessions.Account(ctx, user.GetId())
+	require.NoError(t, err)
+	tokens, err := sessions.Issue(ctx, user.GetId(), state.AuthVersion, false)
+	require.NoError(t, err)
+	uc := auth.NewLogoutUseCase(sessions, newTestLogger())
+	res, err := uc.Execute(ctx, dto.LogoutRequest{Token: tokens.AccessToken})
+	require.NoError(t, err)
+	require.True(t, res.Success)
+	_, err = sessions.Authenticate(ctx, tokens.AccessToken)
+	require.Error(t, err)
+	_, err = uc.Execute(ctx, dto.LogoutRequest{Token: "fake-token"})
+	require.ErrorIs(t, err, usecase_errors.ErrInvalidSession)
+}
 
-	uc := auth.NewLogoutUseCase(testSession, logger)
+func TestProfileUpdatePreservesCredentials_Integration(t *testing.T) {
+	ctx := context.Background()
+	repo := setupTest(t)
+	user := builders.NewUserBuilder().Build()
+	user.SetBirthDate(nil)
+	user.SetFavoriteCategories([]string{"museum"})
+	require.NoError(t, repo.Save(ctx, user))
+	require.NoError(t, testSession.Set(ctx, "profile-test-token", uuid.UUID(user.GetId()), time.Hour))
+	newHash, err := domain.HashNewPassword("new test passphrase")
+	require.NoError(t, err)
+	_, err = testPool.Exec(ctx, `UPDATE "User" SET password_hash=$2 WHERE id=$1`, user.GetId(), newHash)
+	require.NoError(t, err)
+	username := "profile_test_updated"
+	uc := auth.NewUpdateUserProfileUseCase(repo, testSession, newTestLogger())
+	res, err := uc.Execute(ctx, dto.UpdateUserProfileRequest{Token: "profile-test-token", Username: &username})
+	require.NoError(t, err)
+	require.Empty(t, res.BirthDate)
+	require.Equal(t, []string{"museum"}, res.FavoriteCategories)
+	current, err := repo.FindByID(ctx, user.GetId())
+	require.NoError(t, err)
+	require.Equal(t, newHash, current.GetPasswordHash())
+	require.Equal(t, username, current.GetUsername())
+}
 
-	t.Run("Success_Logout", func(t *testing.T) {
-		token := "session-token-xyz"
-		require.NoError(t, testSession.Set(ctx, token, "any-user", time.Hour))
+// A deterministic key exists only in this test fixture; never use it in a deployment.
+func integrationTOTPKeyring(t *testing.T) *security.TOTPKeyring {
+	t.Helper()
+	t.Setenv(security.TOTPKeysEnv, "fixture:"+base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x69}, 32)))
+	t.Setenv(security.TOTPActiveKeyEnv, "fixture")
+	ring, err := security.LoadTOTPKeyring("", "", "", "")
+	require.NoError(t, err)
+	return ring
+}
 
-		req := dto.LogoutRequest{Token: token}
-		resp, err := uc.Execute(ctx, req)
-
-		require.NoError(t, err)
-		require.True(t, resp.Success)
-		require.False(t, testSession.Exists(ctx, token))
-	})
-
-	t.Run("Error_InvalidSession", func(t *testing.T) {
-		req := dto.LogoutRequest{Token: "fake-token"}
-		resp, err := uc.Execute(ctx, req)
-
-		require.ErrorIs(t, err, usecase_errors.ErrInvalidSession)
-		require.Nil(t, resp)
-	})
+func TestTwoFactorSetupCannotReplaceExisting_Integration(t *testing.T) {
+	ctx := context.Background()
+	repo := setupTest(t)
+	ring := integrationTOTPKeyring(t)
+	repo.ConfigureTOTPKeys(ring)
+	user := builders.NewUserBuilder().Build()
+	require.NoError(t, repo.Save(ctx, user))
+	first, err := totp.Generate(totp.GenerateOpts{Issuer: "GeoGuide-test", AccountName: "first"})
+	require.NoError(t, err)
+	replacement, err := totp.Generate(totp.GenerateOpts{Issuer: "GeoGuide-test", AccountName: "replacement"})
+	require.NoError(t, err)
+	require.NoError(t, repo.UpdateEmailVerified(ctx, user.GetId(), false))
+	require.Error(t, repo.EnableTwoFactor(ctx, user.GetId(), first.Secret(), []string{}))
+	require.NoError(t, repo.UpdateEmailVerified(ctx, user.GetId(), true))
+	require.NoError(t, repo.EnableTwoFactor(ctx, user.GetId(), first.Secret(), []string{}))
+	require.Error(t, repo.EnableTwoFactor(ctx, user.GetId(), replacement.Secret(), []string{}))
+	var stored string
+	require.NoError(t, testPool.QueryRow(ctx, `SELECT two_factor_secret FROM "User" WHERE id=$1`, user.GetId()).Scan(&stored))
+	require.True(t, strings.HasPrefix(stored, "totp:v1:fixture:"), "secret is not an encrypted envelope")
+	require.True(t, stored != first.Secret(), "plaintext secret stored")
+	actual, err := ring.Decrypt(uuid.UUID(user.GetId()), stored)
+	require.NoError(t, err)
+	require.True(t, actual == first.Secret(), "existing factor changed")
 }

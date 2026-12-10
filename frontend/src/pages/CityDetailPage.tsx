@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getCity, getPlacesByCity, getCountry } from "../api/catalog";
 import type { CityDetail, Place, Country } from "../types/api";
+import { getImageUrl } from "../utils/images";
 
 export default function CityDetailPage() {
     const { id } = useParams<{ id: string }>();
@@ -22,8 +23,8 @@ export default function CityDetailPage() {
                     try {
                         const countryRes = await getCountry(cityRes.data.countryId);
                         setCountry(countryRes.data);
-                    } catch (err) {
-                        console.error("Failed to load country", err);
+                    } catch {
+                        console.error("Failed to load country");
                     }
                 }
                 const placesRes = await getPlacesByCity(id, { limit: 100 });
@@ -45,7 +46,7 @@ export default function CityDetailPage() {
     return (
         <div>
             <h1 className="text-heading">{city.name}</h1>
-            {city.imageUrl && <img src={city.imageUrl} alt={city.name} className="w-full h-64 object-cover rounded my-4" />}
+            {city.imageUrl && <img src={getImageUrl(city.imageUrl)} alt={city.name} className="w-full h-64 object-cover rounded my-4" />}
             <div className="grid md:grid-cols-2 gap-4">
                 <div>
                     <p>

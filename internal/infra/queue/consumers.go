@@ -49,19 +49,6 @@ func RegisterAllConsumers(queue interfaces.TaskQueue, notifier interfaces.Notifi
 		return err
 	}
 
-	if err := queue.Subscribe(domain.SendVerificationCodeTask{}.Name(), func(ctx context.Context, payload []byte) error {
-		var task domain.SendVerificationCodeTask
-		if err := json.Unmarshal(payload, &task); err != nil {
-			return err
-		}
-		if task.Purpose == "email_verification" {
-			return notifier.SendVerificationEmail(ctx, task.Contact, task.Code)
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-
 	return nil
 }
 

@@ -2,12 +2,12 @@ package user_repo
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Neratus/geoguide/internal/domain"
+	"github.com/Neratus/geoguide/internal/pkg/security"
 	config "github.com/Neratus/geoguide/internal/repository/config"
 	postgreSQL "github.com/Neratus/geoguide/internal/repository/postgres/sqlc"
 	"github.com/google/uuid"
@@ -25,8 +25,9 @@ type DBPool interface {
 }
 
 type PostgresUserRepo struct {
-	Pool    DBPool
-	Queries *postgreSQL.Queries
+	Pool     DBPool
+	Queries  *postgreSQL.Queries
+	totpKeys *security.TOTPKeyring
 }
 
 func NewPostgresUserRepo(cfg *config.Config) (*PostgresUserRepo, error) {
@@ -48,14 +49,27 @@ func (r *PostgresUserRepo) Close() error {
 	return nil
 }
 
-func (r *PostgresUserRepo) Save(ctx context.Context, user *domain.User) error {
-	userParams := toSaveUserParams(user)
-	id, err := r.Queries.SaveUser(ctx, userParams)
+func (r *PostgresUserRepo) Save(
+	ctx context.Context,
+	user *domain.User,
+) error {
+	params := toSaveUserParams(user)
+
+	id, err := r.Queries.SaveUser(ctx, params)
+
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) &&
+			pgErr.Code == "23505" {
+			return domain.ErrUserConflict
+		}
+
 		return fmt.Errorf("failed to save user: %w", err)
 	}
+
 	user.SetId(domain.FromPgUUID(id))
-	return err
+	return nil
 }
 
 func (r *PostgresUserRepo) FindAll(ctx context.Context, limit, offset int, search string) ([]*domain.User, error) {
@@ -80,29 +94,47 @@ func (r *PostgresUserRepo) FindAll(ctx context.Context, limit, offset int, searc
 
 func (r *PostgresUserRepo) FindByID(ctx context.Context, id domain.UserID) (*domain.User, error) {
 	row, err := r.Queries.FindUserByID(ctx, domain.ToPgUUID(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
+		return nil, fmt.Errorf("find user by id: %w", err)
 	}
 	return toDomainUser(row)
 }
 
 func (r *PostgresUserRepo) FindByUsername(ctx context.Context, username string) (*domain.User, error) {
 	dbuser, err := r.Queries.FindUserByUsername(ctx, username)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+
 	if err != nil {
-		return nil, fmt.Errorf("failed to find user by username: %w", err)
+		return nil, fmt.Errorf("find user by username: %w", err)
 	}
 	return toDomainUser(dbuser)
 }
 
-func (r *PostgresUserRepo) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
-	dbuser, err := r.Queries.FindUserByEmail(ctx, email)
+func (r *PostgresUserRepo) FindByEmail(
+	ctx context.Context,
+	email string,
+) (*domain.User, error) {
+	normalizedEmail, err := domain.NormalizeEmail(email)
 	if err != nil {
-		return nil, fmt.Errorf("failed to find user by email: %w", err)
+		return nil, err
 	}
-	return toDomainUser(dbuser)
+
+	row, err := r.Queries.FindUserByEmail(ctx, normalizedEmail)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("find user by email: %w", err)
+	}
+
+	return toDomainUser(row)
 }
 
 func (r *PostgresUserRepo) Update(ctx context.Context, user *domain.User) error {
@@ -211,23 +243,25 @@ func (r *PostgresUserRepo) UpdatePhoneVerified(ctx context.Context, userID domai
 }
 
 func (r *PostgresUserRepo) EnableTwoFactor(ctx context.Context, userID domain.UserID, secret string, backupCodes []string) error {
-	err := r.Queries.EnableTwoFactor(ctx, postgreSQL.EnableTwoFactorParams{
-		ID:              domain.ToPgUUID(userID),
-		TwoFactorSecret: pgtype.Text{String: secret, Valid: true},
-		BackupCodes:     backupCodes,
-	})
+	encrypted, err := r.totpKeys.Encrypt(uuid.UUID(userID), secret)
 	if err != nil {
-		return fmt.Errorf("failed to enable two factor: %w", err)
+		return err
+	}
+	tag, err := r.Pool.Exec(ctx, `UPDATE "User" SET two_factor_enabled=true, two_factor_secret=$2, backup_codes=$3
+ WHERE id=$1 AND COALESCE(email_verified,false) AND NOT COALESCE(is_blocked,false) AND NOT COALESCE(two_factor_enabled,false)
+ AND NOT EXISTS (SELECT 1 FROM auth_email_second_factor e WHERE e.user_id="User".id)
+ AND NOT EXISTS (SELECT 1 FROM auth_sms_second_factor f WHERE f.user_id="User".id)`, domain.ToPgUUID(userID), encrypted, backupCodes)
+	if err != nil {
+		return errors.New("failed to enable two factor")
+	}
+	if tag.RowsAffected() != 1 {
+		return errors.New("two factor setup rejected")
 	}
 	return nil
 }
 
 func (r *PostgresUserRepo) DisableTwoFactor(ctx context.Context, userID domain.UserID) error {
-	err := r.Queries.DisableTwoFactor(ctx, domain.ToPgUUID(userID))
-	if err != nil {
-		return fmt.Errorf("failed to disable two factor: %w", err)
-	}
-	return nil
+	return errors.New("legacy factor management disabled")
 }
 
 func (r *PostgresUserRepo) UpdateAvatar(ctx context.Context, userID domain.UserID, avatarURL string) error {
@@ -272,11 +306,8 @@ func toDomainUser(dbUser postgreSQL.User) (*domain.User, error) {
 	emailVerified := dbUser.EmailVerified.Bool
 	phoneVerified := dbUser.PhoneVerified.Bool
 	twoFactorEnabled := dbUser.TwoFactorEnabled.Bool
-	twoFactorSecret := ""
-	if dbUser.TwoFactorSecret.Valid {
-		twoFactorSecret = dbUser.TwoFactorSecret.String
-	}
-	backupCodes := dbUser.BackupCodes
+	// Auth secrets and backup hashes are not needed by general user use cases.
+	// Only the scoped authentication repository reads them.
 
 	return domain.NewUserFromDB(
 		id,
@@ -296,7 +327,7 @@ func toDomainUser(dbUser postgreSQL.User) (*domain.User, error) {
 		emailVerified,
 		phoneVerified,
 		twoFactorEnabled,
-		twoFactorSecret,
-		backupCodes,
+		"",
+		nil,
 	), nil
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func SeedTestData(ctx context.Context, repos *repository.Repositories) error {
+func SeedTestData(ctx context.Context, repos *repository.Repositories, testUserPass string) error {
 	russia := domain.NewCountryFromDB(
 		domain.CountryID(uuid.New()),
 		"Russia",
@@ -82,8 +82,10 @@ func SeedTestData(ctx context.Context, repos *repository.Repositories) error {
 
 	testUserID := domain.UserID(uuid.New())
 	testUserEmail := "testuser@example.com"
-	testUserPass := "TestPass123!"
-	hashedTestPass, _ := domain.HashPassword(testUserPass)
+	hashedTestPass, err := domain.HashPassword(testUserPass)
+	if err != nil {
+		return fmt.Errorf("hash technical user password: %w", err)
+	}
 	testUser := domain.NewUserFromDB(
 		testUserID, "testuser", testUserEmail, hashedTestPass, "+79991234567", time.Now(), nil, "Russia", "", []string{},
 		false, nil, "", domain.UserRoleUser, true, true, false, "", nil,
@@ -104,7 +106,7 @@ func SeedTestData(ctx context.Context, repos *repository.Repositories) error {
 	}
 	fmt.Printf(" Test user email verified: %v\n", savedUser.IsEmailVerified())
 
-	fmt.Printf("Created test user: testuser / TestPass123! (ID: %s)\n", testUser.GetId())
+	fmt.Printf("Created test user: testuser (ID: %s)\n", testUser.GetId())
 	fmt.Println("Test data seeded successfully!")
 	return nil
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getCountry, getCitiesByCountry } from "../api/catalog";
 import type { CountryDetail, City } from "../types/api";
+import { getImageUrl } from "../utils/images";
 
 export default function CountryDetailPage() {
     const { id } = useParams<{ id: string }>();
@@ -37,7 +38,7 @@ export default function CountryDetailPage() {
 
     return (
         <div>
-            {country.imageUrl && <img src={country.imageUrl} alt={country.name} className="w-full h-84 object-cover rounded mb-4" />}
+            {country.imageUrl && <img src={getImageUrl(country.imageUrl)} alt={country.name} className="w-full h-84 object-cover rounded mb-4" />}
             <h1 className="text-heading">{country.name}</h1>
             <div className="grid md:grid-cols-2 gap-6 mt-4">
                 <div>

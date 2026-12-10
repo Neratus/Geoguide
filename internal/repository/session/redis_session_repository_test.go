@@ -17,7 +17,7 @@ var testCfg *config.Config
 
 func TestMain(m *testing.M) {
 	var err error
-	testCfg, err = config.LoadTest()
+	testCfg, err = config.LoadIsolatedTest()
 	if err != nil {
 		log.Fatalf("Failed to load test config: %v", err)
 	}

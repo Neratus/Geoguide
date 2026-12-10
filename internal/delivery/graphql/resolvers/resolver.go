@@ -2,11 +2,11 @@ package resolvers
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 
 	"github.com/Neratus/geoguide/internal/delivery/middleware"
 	"github.com/Neratus/geoguide/internal/domain"
+	"github.com/Neratus/geoguide/internal/domain/interfaces"
 	"github.com/Neratus/geoguide/internal/usecase/admin"
 	"github.com/Neratus/geoguide/internal/usecase/analytics"
 	"github.com/Neratus/geoguide/internal/usecase/auth"
@@ -21,15 +21,21 @@ import (
 type Resolver struct {
 	Logger *slog.Logger
 
-	RegisterUC      *auth.RegisterUserUseCase
-	LoginUC         *auth.LoginUseCase
-	UpdateProfileUC *auth.UpdateUserProfileUseCase
-	GetProfileUC    *auth.GetUserProfileUseCase
-	LogoutUC        *auth.LogoutUseCase
-	ModerateUserUC  *auth.ModerateUserUsecase
-	VerifyContactUC *auth.VerifyContactUseCase
-	Enable2FAUC     *auth.EnableTwoFactorUseCase
-	Verify2FAUC     *auth.VerifyTwoFactorLoginUseCase
+	RegisterUC           *auth.RegisterUserUseCase
+	LoginUC              *auth.LoginUseCase
+	UpdateProfileUC      *auth.UpdateUserProfileUseCase
+	GetProfileUC         *auth.GetUserProfileUseCase
+	LogoutUC             *auth.LogoutUseCase
+	ModerateUserUC       *auth.ModerateUserUsecase
+	VerifyContactUC      *auth.VerifyContactUseCase
+	ResendVerificationUC *auth.ResendVerificationUseCase
+	PasswordChangeUC     *auth.PasswordChangeUseCase
+	FactorEnrollmentUC   *auth.FactorEnrollmentUseCase
+	PhoneVerificationUC  *auth.PhoneVerificationUseCase
+	PasswordResetUC      *auth.PasswordResetUseCase
+	ProfileUsers         interfaces.UserRepository
+	Enable2FAUC          *auth.EnableTwoFactorUseCase
+	Verify2FAUC          *auth.VerifyTwoFactorLoginUseCase
 
 	GetCountriesUC        *catalog.GetCountriesUseCase
 	GetCountryUC          *catalog.GetCountryUseCase
@@ -71,8 +77,8 @@ type Resolver struct {
 
 func CurrentUserID(ctx context.Context) (uuid.UUID, error) {
 	v, ok := ctx.Value(middleware.UserIDKey).(domain.UserID)
-	if !ok {
-		return uuid.Nil, errors.New("unauthenticated")
+	if !ok || uuid.UUID(v) == uuid.Nil {
+		return uuid.Nil, graphAccessError("UNAUTHENTICATED")
 	}
 	return uuid.UUID(v), nil
 }
@@ -85,4 +91,9 @@ func CurrentRawToken(ctx context.Context) string {
 func IsModerator(ctx context.Context) bool {
 	v, _ := ctx.Value(middleware.IsModeratorKey).(bool)
 	return v
+}
+
+func IsAnalyst(ctx context.Context) bool {
+	role, _ := ctx.Value(middleware.RoleKey).(string)
+	return role == domain.UserRoleAnalyst
 }

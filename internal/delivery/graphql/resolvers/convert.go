@@ -1,6 +1,8 @@
 package resolvers
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -491,4 +493,21 @@ func parseCoords(s string) *gen.Coordinates {
 
 func coordsToGraphQL(c domain.Coordinates) *gen.Coordinates {
 	return &gen.Coordinates{Lat: c.Lat(), Lng: c.Lng()}
+}
+
+func (r *Resolver) fillProfileFlags(ctx context.Context, u *gen.User) error {
+	if u == nil {
+		return errors.New("profile missing")
+	}
+	user, err := r.ProfileUsers.FindByID(ctx, domain.UserID(u.ID))
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return errors.New("profile missing")
+	}
+	emailVerified, phoneVerified, twoFactorEnabled := user.IsEmailVerified(), user.IsPhoneVerified(), user.IsTwoFactorEnabled()
+	u.EmailVerified, u.PhoneVerified, u.TwoFactorEnabled = &emailVerified, &phoneVerified, &twoFactorEnabled
+	u.Role = gen.UserRole(stringsToUpper(user.GetRole()))
+	return nil
 }

@@ -22,7 +22,8 @@ func main() {
 		apiBase     string
 		interactive bool
 	)
-	flag.StringVar(&apiBase, "api", "http://localhost:8080", "base URL of a running GeoGuide API")
+
+	flag.StringVar(&apiBase, "api", "http://localhost", "base URL of a running GeoGuide API")
 	flag.BoolVar(&interactive, "i", true, "interactive mode (default). Use -i=false with positional args for one-shot command")
 	flag.Parse()
 
@@ -41,10 +42,11 @@ func main() {
 }
 
 type HTTPCLI struct {
-	baseURL string
-	token   string
-	userID  string
-	http    *http.Client
+	passwordProof, passwordChallenge string
+	baseURL                          string
+	token                            string
+	userID                           string
+	http                             *http.Client
 }
 
 func NewHTTPCLI(baseURL string) *HTTPCLI {
@@ -95,6 +97,9 @@ func (c *HTTPCLI) req(method, path string, query url.Values, body any) ([]byte, 
 		return nil, nil, err
 	}
 	if status >= 400 {
+		if strings.HasPrefix(path, "/api/v1/auth/") {
+			return nil, hdr, fmt.Errorf("HTTP %d: %s", status, http.StatusText(status))
+		}
 		return data, hdr, fmt.Errorf("HTTP %d: %s", status, strings.TrimSpace(string(data)))
 	}
 	return data, hdr, nil
@@ -201,6 +206,10 @@ func (c *HTTPCLI) RunCommandLine(args []string) {
 		fmt.Println("No command provided. Use -i for interactive mode or 'help'.")
 		os.Exit(1)
 	}
+	if args[0] == "login" || args[0] == "verify_2fa" || strings.HasPrefix(args[0], "password_change") {
+		fmt.Fprintln(os.Stderr, "Use interactive mode for authentication and password change; credentials are kept in memory.")
+		os.Exit(1)
+	}
 	c.dispatch(args[0], args[1:])
 }
 
@@ -228,6 +237,15 @@ func (c *HTTPCLI) dispatch(cmd string, args []string) {
 		c.cmdLogin(args)
 	case "verify_2fa":
 		c.cmdVerify2FA(args)
+	case "password_change_start":
+		c.cmdPasswordChangeStart(args)
+	case "password_change_verify":
+		c.cmdPasswordChangeVerify(args)
+	case "password_change":
+		c.cmdPasswordChange(args)
+	case "password_change_cancel":
+		c.passwordProof, c.passwordChallenge = "", ""
+		fmt.Println("Password change cancelled locally.")
 	case "logout":
 		c.cmdLogout()
 	case "profile":
@@ -318,7 +336,7 @@ func (c *HTTPCLI) cmdState() {
 	if c.token == "" {
 		fmt.Println("token:    (none)")
 	} else {
-		fmt.Printf("token:    %s\n", c.token)
+		fmt.Println("token:    (set)")
 	}
 	if c.userID == "" {
 		fmt.Println("user_id:  (none)")
@@ -332,6 +350,7 @@ func (c *HTTPCLI) cmdSetToken(args []string) {
 		fmt.Println("Usage: set_token <jwt>")
 		return
 	}
+	c.passwordProof, c.passwordChallenge = "", ""
 	c.token = args[0]
 	fmt.Println("token set")
 }
@@ -346,24 +365,18 @@ func (c *HTTPCLI) cmdSetUser(args []string) {
 }
 
 func (c *HTTPCLI) cmdClear() {
+	c.passwordProof, c.passwordChallenge = "", ""
 	c.token = ""
 	c.userID = ""
 	fmt.Println("session cleared")
 }
 
 func (c *HTTPCLI) cmdRegister(args []string) {
-	if len(args) < 3 {
-		fmt.Println("Usage: register <username> <email> <password> [phone]")
+	if len(args) != 2 {
+		fmt.Println("Usage: register <username> <email>")
 		return
 	}
-	body := map[string]any{
-		"username": args[0],
-		"email":    args[1],
-		"password": args[2],
-	}
-	if len(args) >= 4 {
-		body["phone"] = args[3]
-	}
+	body := map[string]any{"username": args[0], "email": args[1]}
 	data, _, err := c.req("POST", "/api/v1/auth/register", nil, body)
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
@@ -381,21 +394,11 @@ func (c *HTTPCLI) cmdRegister(args []string) {
 }
 
 func (c *HTTPCLI) cmdVerify(args []string) {
-	var userID, contact, code string
-	switch len(args) {
-	case 3:
-		userID, contact, code = args[0], args[1], args[2]
-	case 2:
-		if c.userID == "" {
-			fmt.Println("Usage: verify <contact> <code>  (или set_user <user_id> заранее)")
-			return
-		}
-		userID, contact, code = c.userID, args[0], args[1]
-	default:
-		fmt.Println("Usage: verify <contact> <code>  OR  verify <user_id> <contact> <code>")
+	if len(args) != 3 {
+		fmt.Println("Usage: verify <verification_id> <code> <new_password>")
 		return
 	}
-	body := map[string]any{"userId": userID, "contact": contact, "code": code}
+	body := map[string]any{"verificationId": args[0], "code": args[1], "newPassword": args[2]}
 	data, _, err := c.req("POST", "/api/v1/auth/verify", nil, body)
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
@@ -406,35 +409,47 @@ func (c *HTTPCLI) cmdVerify(args []string) {
 
 func (c *HTTPCLI) cmdLogin(args []string) {
 	if len(args) < 2 {
-		fmt.Println("Usage: login <username> <password>")
+		fmt.Println("Usage: login <username|email> <password>")
 		return
 	}
-	body := map[string]any{"username": args[0], "password": args[1]}
+	c.passwordProof, c.passwordChallenge = "", ""
+	body := map[string]any{"identifier": args[0], "password": args[1]}
 	data, _, err := c.req("POST", "/api/v1/auth/login", nil, body)
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
 		return
 	}
 	var resp struct {
-		ID                string `json:"id"`
-		Username          string `json:"username"`
-		Email             string `json:"email"`
-		Token             string `json:"token"`
-		RequiresTwoFactor bool   `json:"requiresTwoFactor"`
-		ChallengeID       string `json:"challengeId"`
+		RequiresPasswordChange bool   `json:"requiresPasswordChange"`
+		PasswordChangeProof    string `json:"passwordChangeProof"`
+		ID                     string `json:"id"`
+		Username               string `json:"username"`
+		Email                  string `json:"email"`
+		Token                  string `json:"token"`
+		RequiresTwoFactor      bool   `json:"requiresTwoFactor"`
+		ChallengeID            string `json:"challengeId"`
+		SecondFactorMethod     string `json:"secondFactorMethod"`
 	}
 	if err := json.Unmarshal(data, &resp); err != nil {
-		c.printJSON(data)
+		fmt.Println("Error: invalid login response")
+		return
+	}
+	if resp.RequiresPasswordChange {
+		c.acceptDuePasswordChange(resp.PasswordChangeProof)
 		return
 	}
 	if resp.RequiresTwoFactor {
-		fmt.Printf("2FA required. challenge_id=%s\n→ verify_2fa %s <code>\n", resp.ChallengeID, resp.ChallengeID)
+		c.token, c.userID = "", ""
+		fmt.Printf("2FA required (%s). challenge_id=%s\n→ verify_2fa %s <code>\n", resp.SecondFactorMethod, resp.ChallengeID, resp.ChallengeID)
+		return
+	}
+	if resp.Token == "" {
+		fmt.Println("Error: login response contains no session")
 		return
 	}
 	c.token = resp.Token
 	c.userID = resp.ID
-	fmt.Printf("Login OK\n  user_id:  %s\n  username: %s\n  email:    %s\n  token:    %s\n→ state updated\n",
-		resp.ID, resp.Username, resp.Email, resp.Token)
+	fmt.Printf("Login OK\n  user_id:  %s\n  username: %s\n  email:    %s\n→ session saved in memory\n", resp.ID, resp.Username, resp.Email)
 }
 
 func (c *HTTPCLI) cmdVerify2FA(args []string) {
@@ -449,17 +464,29 @@ func (c *HTTPCLI) cmdVerify2FA(args []string) {
 		return
 	}
 	var resp struct {
-		Token string `json:"token"`
+		Token                  string `json:"token"`
+		RequiresPasswordChange bool   `json:"requiresPasswordChange"`
+		PasswordChangeProof    string `json:"passwordChangeProof"`
 	}
-	if json.Unmarshal(data, &resp) == nil && resp.Token != "" {
-		c.token = resp.Token
-		fmt.Printf("2FA OK. token saved to state.\n  token: %s\n", resp.Token)
+	if json.Unmarshal(data, &resp) != nil {
+		fmt.Println("Error: invalid second-factor response")
 		return
 	}
-	c.printJSON(data)
+	c.passwordProof, c.passwordChallenge = "", ""
+	if resp.RequiresPasswordChange {
+		c.acceptDuePasswordChange(resp.PasswordChangeProof)
+		return
+	}
+	if resp.Token == "" {
+		fmt.Println("Error: invalid second-factor response")
+		return
+	}
+	c.token = resp.Token
+	fmt.Println("2FA OK. Session saved in memory.")
 }
 
 func (c *HTTPCLI) cmdLogout() {
+	c.passwordProof, c.passwordChallenge = "", ""
 	if c.token == "" {
 		fmt.Println("Not logged in (no token in state)")
 		return
@@ -472,6 +499,85 @@ func (c *HTTPCLI) cmdLogout() {
 	c.token = ""
 	c.userID = ""
 	fmt.Println("Logged out. state cleared.")
+}
+
+func (c *HTTPCLI) acceptDuePasswordChange(proof string) {
+	c.token, c.userID, c.passwordProof, c.passwordChallenge = "", "", "", ""
+	if len(proof) != 43 {
+		fmt.Println("Error: invalid password change response")
+		return
+	}
+	c.passwordProof = proof
+	fmt.Println("Password change required. Next: password_change <new_password>")
+}
+
+func (c *HTTPCLI) passwordChangeContinuation(data []byte) {
+	var response struct {
+		RequiresTwoFactor   bool   `json:"requiresTwoFactor"`
+		ChallengeID         string `json:"challengeId"`
+		SecondFactorMethod  string `json:"secondFactorMethod"`
+		PasswordChangeProof string `json:"passwordChangeProof"`
+	}
+	if json.Unmarshal(data, &response) != nil {
+		fmt.Println("Error: invalid password change response")
+		return
+	}
+	if response.RequiresTwoFactor && response.ChallengeID != "" && response.PasswordChangeProof == "" {
+		c.passwordChallenge, c.passwordProof = response.ChallengeID, ""
+		fmt.Printf("Second factor method: %s\n", response.SecondFactorMethod)
+		fmt.Println("Next: password_change_verify <code>")
+	} else if !response.RequiresTwoFactor && len(response.PasswordChangeProof) == 43 {
+		c.passwordChallenge, c.passwordProof = "", response.PasswordChangeProof
+		fmt.Println("Next: password_change <new_password>")
+	} else {
+		fmt.Println("Error: invalid password change response")
+	}
+}
+
+func (c *HTTPCLI) cmdPasswordChangeStart(args []string) {
+	if c.token == "" || len(args) != 1 {
+		fmt.Println("Sign in first. Usage: password_change_start <current_password>")
+		return
+	}
+	c.passwordProof, c.passwordChallenge = "", ""
+	data, _, err := c.req("POST", "/api/v1/auth/password/change/start", nil, map[string]string{"currentPassword": args[0]})
+	if err != nil {
+		fmt.Println("Error: password change could not be started")
+		return
+	}
+	c.passwordChangeContinuation(data)
+}
+
+func (c *HTTPCLI) cmdPasswordChangeVerify(args []string) {
+	if c.token == "" || c.passwordChallenge == "" || len(args) != 1 {
+		fmt.Println("Start password change first. Usage: password_change_verify <code>")
+		return
+	}
+	data, _, err := c.req("POST", "/api/v1/auth/password/change/verify", nil, map[string]string{"challengeId": c.passwordChallenge, "code": args[0]})
+	if err != nil {
+		fmt.Println("Error: second factor rejected or unavailable")
+		return
+	}
+	c.passwordChangeContinuation(data)
+}
+
+func (c *HTTPCLI) cmdPasswordChange(args []string) {
+	if c.passwordProof == "" || len(args) != 1 {
+		fmt.Println("Start password change or sign in first. Usage: password_change <new_password>")
+		return
+	}
+	status, _, _, err := c.do("POST", "/api/v1/auth/password/change", nil, map[string]string{"passwordChangeProof": c.passwordProof, "newPassword": args[0]})
+	if err != nil || status >= 500 {
+		c.token, c.userID, c.passwordProof, c.passwordChallenge = "", "", "", ""
+		fmt.Println("Password change outcome uncertain. Sign in again.")
+		return
+	}
+	if status != 204 {
+		fmt.Println("Error: password change failed. Retry or sign in again.")
+		return
+	}
+	c.token, c.userID, c.passwordProof, c.passwordChallenge = "", "", "", ""
+	fmt.Println("Password changed. Sign in again.")
 }
 
 func (c *HTTPCLI) cmdProfile() {
@@ -534,31 +640,8 @@ func (c *HTTPCLI) cmdUploadAvatar(args []string) {
 	c.printJSON(data)
 }
 
-func (c *HTTPCLI) cmdEnable2FA(args []string) {
-	if c.token == "" || c.userID == "" {
-		fmt.Println("No token/user_id. Run 'login' first.")
-		return
-	}
-	if len(args) < 1 {
-		fmt.Println("Usage: enable_2fa <secret> <code>")
-		return
-	}
-	if args[0] == "generate" {
-		fmt.Println("TOTP secret generation is local-only — use the local CLI for that.")
-		fmt.Println("Alternatively, get a secret from Google Authenticator and pass it via:")
-		fmt.Println("  enable_2fa <BASE32_SECRET> <6-digit-code>")
-		return
-	}
-	if len(args) < 2 {
-		fmt.Println("Usage: enable_2fa <secret> <code>")
-		return
-	}
-	body := map[string]any{
-		"userId": c.userID,
-		"secret": args[0],
-		"code":   args[1],
-	}
-	c.sendJSON("POST", "/api/v1/auth/2fa/enable", body)
+func (c *HTTPCLI) cmdEnable2FA(_ []string) {
+	fmt.Println("Legacy TOTP setup is disabled. Use the trusted local initial enrollment workflow.")
 }
 
 func (c *HTTPCLI) cmdModerateUser(args []string) {
@@ -1141,11 +1224,11 @@ func parseCommandLine(line string) (string, []string) {
 func printHTTPHelp() {
 	fmt.Print(`GeoGuide HTTP CLI — remote mode (talks to a running GeoGuide API).
 
-  Start:  go run ./cmd/httpcli -api http://localhost:8080
-  One-shot: go run ./cmd/httpcli -api http://localhost:8080 countries
+  Start:  go run ./cmd/http_cli -api http://localhost:8080
+  One-shot: go run ./cmd/http_cli -api http://localhost:8080 countries
 
   === SESSION STATE ===
-  state | whoami               — show base_url, token, user_id
+  state | whoami               — show base_url, token presence, user_id
   set_token <jwt>              — set token manually
   set_user  <user_id>          — set user_id manually
   clear                        — reset session state
@@ -1153,17 +1236,20 @@ func printHTTPHelp() {
   exit | quit                  — leave
 
   === AUTH ===
-  register <username> <email> <password> [phone]
-  verify <contact> <code>                         (uses state.user_id)
-  verify <user_id> <contact> <code>
-  login <username> <password>                     (saves token + user_id)
+  register <username> <email>
+  verify <verification_id> <code> <new_password>
+  login <username|email> <password>               (interactive; saves session in memory)
   verify_2fa <challenge_id> <code>                (saves token)
+  password_change_start <current_password>
+  password_change_verify <code>
+  password_change <new_password>
+  password_change_cancel
   logout                                          (clears token)
   profile
   update_profile field=value [field=value...]
       fields: username, phone, birthDate, countryOfResidence, avatarUrl, favoriteCategories
   upload_avatar <file_path>
-  enable_2fa <secret> <code>
+  enable_2fa (legacy setup disabled)
   moderate_user <user_id> <true|false> [reason]
 
   === CATALOG (public) ===

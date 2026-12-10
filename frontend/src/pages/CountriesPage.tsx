@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getCountries } from "../api/catalog";
 import type { Country } from "../types/api";
+import { getImageUrl } from "../utils/images";
 
 export default function CountriesPage() {
     const [countries, setCountries] = useState<Country[]>([]);
@@ -57,7 +58,7 @@ export default function CountriesPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {countries.map((country) => (
                         <Link key={country.id} to={`/countries/${country.id}`} className="block border rounded p-4 hover:shadow transition">
-                            {country.imageUrl && <img src={country.imageUrl} alt={country.name} className="w-full h-40 object-cover rounded mb-2" />}
+                            {country.imageUrl && <img src={getImageUrl(country.imageUrl)} alt={country.name} className="w-full h-40 object-cover rounded mb-2" />}
                             <h2 className="font-semibold text-lg">{country.name}</h2>
                             {country.capital && <p className="text-secondary">Capital: {country.capital}</p>}
                             {country.population && <p className="text-secondary">Population: {country.population.toLocaleString()}</p>}

@@ -27,7 +27,7 @@ var testPool *pgxpool.Pool
 var testQueries *postgreSQL.Queries
 
 func TestMain(m *testing.M) {
-	cfg, err := configPkg.LoadTest()
+	cfg, err := configPkg.LoadIsolatedTest()
 	if err != nil {
 		log.Fatalf("Failed to load test config: %v", err)
 	}
@@ -215,8 +215,6 @@ func TestPostgresCountryRepository(t *testing.T) {
 		_, err = repo.FindByID(ctx, country.GetId())
 		require.Error(t, err)
 	})
-
-	// --- Holiday Scenarios ---
 
 	t.Run("Holiday_Save_Valid", func(t *testing.T) {
 		repo := setupTest(t)

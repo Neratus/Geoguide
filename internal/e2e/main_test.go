@@ -3,7 +3,10 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"log"
@@ -20,10 +23,13 @@ import (
 	"github.com/Neratus/geoguide/internal/domain/interfaces"
 	"github.com/Neratus/geoguide/internal/pkg/jwt"
 	ratelimiter "github.com/Neratus/geoguide/internal/pkg/ratelimit"
+	"github.com/Neratus/geoguide/internal/pkg/security"
 	"github.com/Neratus/geoguide/internal/repository"
 	"github.com/Neratus/geoguide/internal/repository/config"
+	user_repo "github.com/Neratus/geoguide/internal/repository/user"
 	"github.com/Neratus/geoguide/internal/usecase/admin"
 	"github.com/Neratus/geoguide/internal/usecase/auth"
+	"github.com/Neratus/geoguide/internal/usecase/authsession"
 	"github.com/Neratus/geoguide/internal/usecase/catalog"
 	"github.com/Neratus/geoguide/internal/usecase/favourites"
 	"github.com/Neratus/geoguide/internal/usecase/planner"
@@ -75,39 +81,58 @@ func TestMain(m *testing.M) {
 }
 
 func isExternalMode() bool {
-	if strings.TrimRight(os.Getenv("E2E_APP_URL"), "/") != "" {
-		return true
-	}
-	return os.Getenv("CI") == ""
-}
-
-func externalAppURL() string {
-	if url := strings.TrimRight(os.Getenv("E2E_APP_URL"), "/"); url != "" {
-		return url
-	}
-	return "http://localhost:8080"
+	return os.Getenv("E2E_MODE") == "external" || (os.Getenv("E2E_MODE") == "" && strings.TrimSpace(os.Getenv("E2E_APP_URL")) != "")
 }
 
 func startTestEnv(t *testing.T) testEnv {
 	t.Helper()
+	if mode := os.Getenv("E2E_MODE"); mode != "" && mode != "embedded" && mode != "external" {
+		t.Fatal("invalid E2E_MODE")
+	}
 	if isExternalMode() {
-		url := externalAppURL()
-		t.Logf("e2e: external mode, hitting real service at %s", url)
-		return testEnv{appURL: url}
+		url := strings.TrimRight(os.Getenv("E2E_APP_URL"), "/")
+		password := os.Getenv("E2E_TEST_PASSWORD")
+		if url == "" || password == "" {
+			t.Fatal("external E2E requires explicit E2E_APP_URL and E2E_TEST_PASSWORD")
+		}
+		origin := os.Getenv("E2E_AUTH_ORIGIN")
+		if origin == "" {
+			origin = url
+		}
+		return testEnv{appURL: url, password: password, origin: origin}
 	}
 	return startEmbeddedEnv(t)
 }
 
+func randomTestSecret(t *testing.T) string {
+	t.Helper()
+	var b [32]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		t.Fatal("cannot generate test secret")
+	}
+	return hex.EncodeToString(b[:])
+}
+
+func terminateTestContainer(t *testing.T, container testcontainers.Container) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := container.Terminate(ctx); err != nil {
+		t.Error("failed to terminate disposable container")
+	}
+}
+
 func startEmbeddedEnv(t *testing.T) testEnv {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	t.Cleanup(cancel)
 
+	dbPassword, userPassword := randomTestSecret(t), randomTestSecret(t)
 	postgresContainer, err := tcpostgres.Run(ctx,
 		"postgres:15-alpine",
 		tcpostgres.WithDatabase("geoguide_e2e"),
 		tcpostgres.WithUsername("app_user"),
-		tcpostgres.WithPassword("app_password"),
+		tcpostgres.WithPassword(dbPassword),
 		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
 				WithOccurrence(2).
@@ -115,29 +140,21 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 		),
 	)
 	if err != nil {
-		t.Fatalf("failed to start postgres container: %v", err)
+		t.Fatal("failed to start disposable postgres container")
 	}
-	t.Cleanup(func() {
-		if err := postgresContainer.Terminate(ctx); err != nil {
-			t.Logf("failed to terminate postgres container: %v", err)
-		}
-	})
+	t.Cleanup(func() { terminateTestContainer(t, postgresContainer) })
 
 	localstackContainer, err := localstack.Run(ctx,
 		"localstack/localstack:3.0.2",
 		testcontainers.WithEnv(map[string]string{
 			"LOCALSTACK_SERVICES": "s3",
-			"DEBUG":               "1",
+			"DEBUG":               "0",
 		}),
 	)
 	if err != nil {
 		t.Fatalf("failed to start localstack container: %v", err)
 	}
-	t.Cleanup(func() {
-		if err := localstackContainer.Terminate(ctx); err != nil {
-			t.Logf("failed to terminate localstack container: %v", err)
-		}
-	})
+	t.Cleanup(func() { terminateTestContainer(t, localstackContainer) })
 
 	redisContainer, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
@@ -151,6 +168,7 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 		t.Fatalf("failed to start Redis: %v", err)
 	}
 
+	t.Cleanup(func() { terminateTestContainer(t, redisContainer) })
 	redisHost, err := redisContainer.Host(ctx)
 	if err != nil {
 		t.Fatalf("failed to get Redis host: %v", err)
@@ -183,11 +201,11 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 
 	dbURL, err := postgresContainer.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
-		t.Fatalf("failed to get postgres connection string: %v", err)
+		t.Fatal("failed to get disposable postgres connection settings")
 	}
 
 	if err := applyMigrations(dbURL); err != nil {
-		t.Fatalf("failed to apply migrations: %v", err)
+		t.Fatal("failed to apply migrations to disposable postgres")
 	}
 	log.Println("e2e: Database migrations applied successfully")
 
@@ -195,7 +213,7 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 	configPath := fmt.Sprintf("%s/config.yaml", tmpDir)
 	parsed, err := pgx.ParseConfig(dbURL)
 	if err != nil {
-		t.Fatalf("failed to parse dbURL %q: %v", dbURL, err)
+		t.Fatal("failed to parse disposable postgres connection settings")
 	}
 
 	tmpl, err := template.ParseFiles("internal/e2e/testdata/config_template.yaml")
@@ -204,6 +222,7 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 	}
 
 	data := map[string]interface{}{
+		"JWTSecret": randomTestSecret(t),
 		"Host":      parsed.Host,
 		"Port":      parsed.Port,
 		"User":      parsed.User,
@@ -224,30 +243,31 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 	if err := tmpl.Execute(&configContent, data); err != nil {
 		t.Fatalf("failed to execute config template: %v", err)
 	}
-	t.Logf("e2e: generated config:\n%s", configContent.String())
 
-	if err := os.WriteFile(configPath, configContent.Bytes(), 0644); err != nil {
+	if err := os.WriteFile(configPath, configContent.Bytes(), 0600); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
 
 	cfg, err := config.LoadFile(configPath)
 	if err != nil {
-		t.Fatalf("load config: %v", err)
+		t.Fatal("failed to load disposable config")
 	}
 
-	t.Logf("e2e: loaded MinIO endpoint = %q", cfg.Database.Minio.Endpoint)
+	effective, err := pgx.ParseConfig(cfg.PostgresConnString())
+	if err != nil || effective.Host != parsed.Host || effective.Port != parsed.Port || effective.User != parsed.User || effective.Password != parsed.Password || effective.Database != parsed.Database || cfg.Database.PrimaryType != "postgres" || cfg.Database.CacheType != "redis" || cfg.Database.Redis.Host != redisHost || fmt.Sprint(cfg.Database.Redis.Port) != redisPort.Port() || cfg.Database.Minio.Endpoint != endpoint {
+		t.Fatal("embedded E2E config was overridden; refusing to connect")
+	}
 
 	repos, err := repository.NewRepositories(cfg)
 	if err != nil {
-		t.Fatalf("failed to init repositories: %v", err)
+		t.Fatal("failed to init disposable repositories")
 	}
 	t.Cleanup(func() { repos.Close() })
 
-	if err := SeedTestData(ctx, repos); err != nil {
-		t.Logf("seed warning (non-fatal): %v", err)
+	if err := SeedTestData(ctx, repos, userPassword); err != nil {
+		t.Fatal("failed to seed disposable E2E data")
 	}
 
-	jwt.InitJWT(cfg.Database.Auth.JWTSecret)
 	userRepo := repos.UserRepo
 	sessionRepo := repos.SessionRepo
 	placeRepo := repos.PlaceRepo
@@ -256,11 +276,74 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 	tripRepo := repos.TripRepo
 	favouriteRepo := repos.FavouriteRepo
 	staticRepo := repos.StaticRepo
-	rateLimiter, _ := ratelimiter.NewRateLimiter(cfg)
+	rateLimiter, err := ratelimiter.NewRateLimiter(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := func() string {
+		var b [32]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			t.Fatal("cannot generate test key")
+		}
+		return base64.StdEncoding.EncodeToString(b[:])
+	}
+	otpKey, outboxKey, rateLimitKey := key(), key(), key()
+	crypto, err := security.NewVerificationCryptoFromBase64(otpKey, outboxKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rateKey, err := security.NewAuthRateKey(rateLimitKey, otpKey, outboxKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verification, err := auth.NewVerificationService(repos.VerificationRepo, crypto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accountReader, err := user_repo.NewPostgresAuthAccountReader(repos.PostgresDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jwt.NewAccessSigner([]byte(randomTestSecret(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionStore, ok := sessionRepo.(interfaces.AuthSessionRepository)
+	if !ok {
+		t.Fatal("Redis sessions unavailable")
+	}
+	sessions, err := authsession.NewWithPasswordPolicy(sessionStore, accountReader, signer, accountReader, authsession.PasswordPolicy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondFactor, err := authsession.NewSecondFactor(accountReader, sessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginUC, err := auth.NewLoginUseCase(userRepo, sessions, secondFactor, &noopTaskQueue{}, slog.Default(), rateLimiter, rateKey, verification)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logoutUC := auth.NewLogoutUseCase(sessions, slog.Default())
+	resendUC := auth.NewResendVerificationUseCase(verification, rateLimiter, rateKey)
+	changeUC, err := auth.NewPasswordChangeUseCase(sessions, secondFactor, rateLimiter, rateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resetUC := auth.NewPasswordResetUseCase(verification, rateLimiter, rateKey)
+	policy, err := delivery.NewSessionHTTPPolicy("http://localhost", "false")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	loginUC := auth.NewLoginUseCase(userRepo, sessionRepo, &noopNotifier{}, &noopTaskQueue{}, slog.Default(), rateLimiter)
-	logoutUC := auth.NewLogoutUseCase(sessionRepo, slog.Default())
-	getProfileUC := auth.NewGetUserProfileUseCase(userRepo, sessionRepo, staticRepo, slog.Default())
+	registerUC := auth.NewRegisterUserUseCase(verification, slog.Default(), rateLimiter, rateKey)
+	verifyUC := auth.NewVerifyContactUseCase(verification, rateLimiter, rateKey)
+	enable2FAUC := auth.NewEnableTwoFactorUseCase(userRepo, slog.Default())
+	verify2FAUC := auth.NewVerifyTwoFactorLoginUseCase(secondFactor, rateLimiter, rateKey, slog.Default())
+	profileSessions := authsession.ProfileSessionAdapter{SessionRepository: sessionRepo, Service: sessions}
+	getProfileUC := auth.NewGetUserProfileUseCase(userRepo, profileSessions, staticRepo, slog.Default())
+	updateProfileUC := auth.NewUpdateUserProfileUseCase(userRepo, profileSessions, slog.Default())
+	uploadAvatarUC := auth.NewUploadAvatarUseCase(userRepo, staticRepo, slog.Default())
 	getCountriesUC := catalog.NewGetCountriesUseCase(countryRepo, cityRepo, staticRepo, slog.Default())
 	getCountryUC := catalog.NewGetCountryUseCase(countryRepo, cityRepo, staticRepo, slog.Default())
 	getCitiesUC := catalog.NewGetCitiesByCountryUseCase(cityRepo, staticRepo, slog.Default())
@@ -286,10 +369,10 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 	getPendingReviewsUC := admin.NewGetPendingReviewsUseCase(placeRepo, slog.Default())
 
 	server := delivery.NewServer(
-		nil, nil,
+		registerUC, verifyUC,
 		loginUC, logoutUC,
-		nil, nil,
-		getProfileUC, nil, nil,
+		enable2FAUC, verify2FAUC,
+		getProfileUC, updateProfileUC, uploadAvatarUC,
 		nil,
 		getCountriesUC, getCountryUC, getCitiesUC, getCityUC, nil,
 		nil, nil,
@@ -304,17 +387,18 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 	)
 
 	gqlResolver := &resolvers.Resolver{
+		ProfileUsers: userRepo, ResendVerificationUC: resendUC, PasswordResetUC: resetUC, PasswordChangeUC: changeUC,
 		Logger: slog.Default(),
 
-		RegisterUC:      nil,
+		RegisterUC:      registerUC,
 		LoginUC:         loginUC,
-		UpdateProfileUC: nil,
+		UpdateProfileUC: updateProfileUC,
 		GetProfileUC:    getProfileUC,
 		LogoutUC:        logoutUC,
 		ModerateUserUC:  nil,
-		VerifyContactUC: nil,
-		Enable2FAUC:     nil,
-		Verify2FAUC:     nil,
+		VerifyContactUC: verifyUC,
+		Enable2FAUC:     enable2FAUC,
+		Verify2FAUC:     verify2FAUC,
 
 		GetCountriesUC:        getCountriesUC,
 		GetCountryUC:          getCountryUC,
@@ -354,17 +438,20 @@ func startEmbeddedEnv(t *testing.T) testEnv {
 		GenerateReportUC: nil,
 	}
 
-	jwtSecret := []byte(cfg.Database.Auth.JWTSecret)
-	router := delivery.NewRouter(server, gqlResolver, jwtSecret)
+	server.ConfigureAuth(sessions, policy, resendUC, resetUC, userRepo)
+	server.ConfigurePasswordChange(changeUC)
+	router := delivery.NewRouter(server, gqlResolver, sessions)
 	appServer := httptest.NewServer(router)
 	t.Logf("E2E server URL: %s", appServer.URL)
 	t.Cleanup(appServer.Close)
 
 	return testEnv{
-		dbURL:  dbURL,
-		appURL: appServer.URL,
-		cfg:    cfg,
-		repos:  repos,
+		password: userPassword,
+		origin:   "http://localhost",
+		dbURL:    dbURL,
+		appURL:   appServer.URL,
+		cfg:      cfg,
+		repos:    repos,
 	}
 }
 

@@ -1,0 +1,15 @@
+
+.git
+.env
+.env.*
+.htpasswd
+
+**/node_modules
+**/dist
+
+coverage/
+bench-results/
+logs/
+
+*.out
+*.log

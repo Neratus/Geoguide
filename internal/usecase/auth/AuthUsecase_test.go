@@ -1,7 +1,9 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"log/slog"
@@ -11,6 +13,7 @@ import (
 	"github.com/Neratus/geoguide/internal/delivery/dto"
 	"github.com/Neratus/geoguide/internal/domain"
 	"github.com/Neratus/geoguide/internal/domain/interfaces"
+	"github.com/Neratus/geoguide/internal/pkg/security"
 	postgreSQL "github.com/Neratus/geoguide/internal/repository/postgres/sqlc"
 	user_repo "github.com/Neratus/geoguide/internal/repository/user"
 	usecase_errors "github.com/Neratus/geoguide/internal/usecase"
@@ -39,7 +42,6 @@ type testDeps struct {
 	userRepo    *user_repo.PostgresUserRepo
 	pgxMock     pgxmock.PgxPoolIface
 	sessionSpy  *sessionRepoSpy
-	taskSpy     *taskQueueSpy
 	rateLimiter *rateLimiterSpy
 	staticMock  *staticRepoMock
 }
@@ -68,39 +70,15 @@ func setupTestDeps(t *testing.T) *testDeps {
 		userRepo:    userRepo,
 		pgxMock:     pgxMock,
 		sessionSpy:  &sessionRepoSpy{},
-		taskSpy:     &taskQueueSpy{},
 		rateLimiter: &rateLimiterSpy{AllowResult: true},
 		staticMock:  &staticRepoMock{GetFileURLResult: "https://cdn.example.com/avatar.jpg"},
 	}
 }
 
-type taskQueueSpy struct {
-	PublishedTasks []interfaces.Task
-	PublishCalled  bool
-}
-
-func (q *taskQueueSpy) Publish(ctx context.Context, task interfaces.Task) error {
-	q.PublishedTasks = append(q.PublishedTasks, task)
-	q.PublishCalled = true
-	return nil
-}
-func (q *taskQueueSpy) Subscribe(taskName string, handler interfaces.TaskHandler) error { return nil }
-func (q *taskQueueSpy) Run(ctx context.Context) error                                   { return nil }
-func (q *taskQueueSpy) Close() error                                                    { return nil }
-
 func defaultRegisterRequest() dto.RegisterUserRequest {
 	return dto.RegisterUserRequest{
 		Username: "newuser",
 		Email:    "new@example.com",
-		Password: "StrongPass123!",
-	}
-}
-
-func defaultVerifyContactRequest(userID domain.UserID) dto.VerifyContactRequest {
-	return dto.VerifyContactRequest{
-		UserID:  userID,
-		Contact: "test@example.com",
-		Code:    "123456",
 	}
 }
 
@@ -147,7 +125,7 @@ func buildMockUserRow(
 		"id", "role", "username", "email", "password_hash", "phone", "registered_at",
 		"birth_date", "country_of_residence", "avatar_url", "favorite_categories",
 		"is_blocked", "blocked_at", "block_reason", "email_verified", "phone_verified",
-		"two_factor_enabled", "two_factor_secret", "backup_codes",
+		"two_factor_enabled", "two_factor_secret", "backup_codes", "auth_version", "last_totp_step", "password_changed_at",
 	}).AddRow(
 		pgtype.UUID{Bytes: [16]byte(userID), Valid: true},
 		"USER",
@@ -168,6 +146,8 @@ func buildMockUserRow(
 		pgtype.Bool{Bool: false, Valid: true},
 		pgtype.Text{Valid: false},
 		[]string{},
+		int64(1), int64(-1),
+		pgtype.Timestamptz{Time: now, Valid: true},
 	)
 }
 
@@ -180,31 +160,6 @@ const (
 	sqlMarkerUpdateUser          = `UpdateUser`
 	sqlMarkerFindUserByUsername  = `FindUserByUsername`
 )
-
-type noopNotifier struct{}
-
-func (n *noopNotifier) Send(ctx context.Context, msg interfaces.NotifyMessage) error { return nil }
-func (n *noopNotifier) SendTemplate(ctx context.Context, to, templateName string, data interface{}) error {
-	return nil
-}
-func (n *noopNotifier) SendWelcomeEmail(ctx context.Context, to, username string) error { return nil }
-func (n *noopNotifier) SendUserBlockedNotification(ctx context.Context, to, username, reason string) error {
-	return nil
-}
-func (n *noopNotifier) SendUserUnblockedNotification(ctx context.Context, to, username string) error {
-	return nil
-}
-func (n *noopNotifier) SendLoginNotification(ctx context.Context, to, username, ip, userAgent string) error {
-	return nil
-}
-func (n *noopNotifier) SendVerificationEmail(ctx context.Context, to, code string) error { return nil }
-
-type noopTaskQueue struct{}
-
-func (q *noopTaskQueue) Publish(ctx context.Context, task interfaces.Task) error         { return nil }
-func (q *noopTaskQueue) Subscribe(taskName string, handler interfaces.TaskHandler) error { return nil }
-func (q *noopTaskQueue) Run(ctx context.Context) error                                   { return nil }
-func (q *noopTaskQueue) Close() error                                                    { return nil }
 
 type sessionRepoSpy struct {
 	GetCalled, ExistsCalled, DeleteCalled, SaveCodeCalled, ValidateCodeCalled, DeleteCodeCalled bool
@@ -254,12 +209,6 @@ func (s *sessionRepoSpy) GetUserIDByChallenge(ctx context.Context, challengeID s
 	return uuid.Nil, nil
 }
 func (s *sessionRepoSpy) DeleteChallenge(ctx context.Context, challengeID string) error { return nil }
-
-type failingValidateSessionRepo struct{ sessionRepoSpy }
-
-func (f *failingValidateSessionRepo) Validate_code(ctx context.Context, userID domain.UserID, contact, purpose, code string) (bool, error) {
-	return false, nil
-}
 
 type staticRepoMock struct {
 	GetFileURLResult string
@@ -327,105 +276,73 @@ func (m *mockSessionForUpdate) DeleteChallenge(ctx context.Context, challengeID 
 	return nil
 }
 
-type mockSessionForLogout struct{ existsResult bool }
+func testVerificationCrypto(t *testing.T) (*security.VerificationCrypto, *security.AuthRateKey) {
+	t.Helper()
+	key := func(n byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{n}, 32)) }
+	crypto, err := security.NewVerificationCryptoFromBase64(key(1), key(2))
+	require.NoError(t, err)
+	rate, err := security.NewAuthRateKey(key(3), key(1), key(2))
+	require.NoError(t, err)
+	return crypto, rate
+}
 
-func (m *mockSessionForLogout) Set(ctx context.Context, key string, value interface{}, ttl time.Duration) error {
+type registrationTestRepo struct{ tx *registrationTestTx }
+
+func (r registrationTestRepo) WithinVerificationTx(_ context.Context, fn func(interfaces.VerificationTx) error) error {
+	return fn(r.tx)
+}
+
+type registrationTestTx struct {
+	interfaces.VerificationTx
+	user         *domain.User
+	id           uuid.UUID
+	challenge    *domain.VerificationChallenge
+	notification *domain.OutboxNotification
+	insertErr    error
+}
+
+func (tx *registrationTestTx) InsertUser(_ context.Context, u *domain.User) (domain.UserID, error) {
+	tx.user = u
+	return tx.id, tx.insertErr
+}
+func (tx *registrationTestTx) InsertChallenge(_ context.Context, c *domain.VerificationChallenge) error {
+	tx.challenge = c
 	return nil
 }
-func (m *mockSessionForLogout) Get(ctx context.Context, key string, dest interface{}) error {
-	return nil
-}
-func (m *mockSessionForLogout) Delete(ctx context.Context, key string) error { return nil }
-func (m *mockSessionForLogout) Exists(ctx context.Context, key string) bool  { return m.existsResult }
-func (m *mockSessionForLogout) Save_code(ctx context.Context, userID domain.UserID, contact, purpose, code string, ttl time.Duration) error {
-	return nil
-}
-func (m *mockSessionForLogout) Validate_code(ctx context.Context, userID domain.UserID, contact, purpose, code string) (bool, error) {
-	return false, nil
-}
-func (m *mockSessionForLogout) Delete_code(ctx context.Context, userID domain.UserID, contact, purpose string) error {
-	return nil
-}
-func (m *mockSessionForLogout) CreateTwoFactorChallenge(ctx context.Context, userID domain.UserID) (string, error) {
-	return "", nil
-}
-func (m *mockSessionForLogout) GetUserIDByChallenge(ctx context.Context, challengeID string) (domain.UserID, error) {
-	return uuid.Nil, nil
-}
-func (m *mockSessionForLogout) DeleteChallenge(ctx context.Context, challengeID string) error {
+func (tx *registrationTestTx) InsertNotification(_ context.Context, n *domain.OutboxNotification) error {
+	tx.notification = n
 	return nil
 }
 
 func TestRegisterUserUseCase_Classical(t *testing.T) {
-	t.Run("Success_Register", func(t *testing.T) {
-		deps := setupTestDeps(t)
-		uc := auth.NewRegisterUserUseCase(deps.userRepo, deps.sessionSpy, &noopNotifier{}, deps.taskSpy, deps.logger, deps.rateLimiter)
-
-		deps.pgxMock.ExpectQuery(sqlMarkerFindUserByEmail).WithArgs(pgxmock.AnyArg()).WillReturnError(errors.New("no rows"))
-		deps.pgxMock.ExpectQuery(sqlMarkerSaveUser).WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg()).
-			WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(pgtype.UUID{Bytes: [16]byte(uuid.New()), Valid: true}))
-
-		resp, err := uc.Execute(deps.ctx, defaultRegisterRequest())
-
-		require.NoError(t, err)
-		require.Equal(t, "verification codes sent", resp.Message)
-		require.True(t, deps.sessionSpy.SaveCodeCalled)
-		require.True(t, deps.taskSpy.PublishCalled)
-	})
-
-	t.Run("Error_RateLimited", func(t *testing.T) {
-		deps := setupTestDeps(t)
-		deps.rateLimiter.AllowResult = false
-		uc := auth.NewRegisterUserUseCase(deps.userRepo, deps.sessionSpy, &noopNotifier{}, deps.taskSpy, deps.logger, deps.rateLimiter)
-
-		req := defaultRegisterRequest()
-		req.Email = "spam@example.com"
-
-		resp, err := uc.Execute(deps.ctx, req)
-		require.ErrorIs(t, err, usecase_errors.ErrTooManyAttempts)
-		require.Nil(t, resp)
-	})
-
-	t.Run("Error_UserAlreadyExists", func(t *testing.T) {
-		deps := setupTestDeps(t)
-		uc := auth.NewRegisterUserUseCase(deps.userRepo, deps.sessionSpy, &noopNotifier{}, deps.taskSpy, deps.logger, deps.rateLimiter)
-
-		req := defaultRegisterRequest()
-		req.Email = "exist@example.com"
-		deps.pgxMock.ExpectQuery(sqlMarkerFindUserByEmail).WithArgs(pgxmock.AnyArg()).WillReturnRows(defaultMockUserRow(uuid.New()))
-
-		resp, err := uc.Execute(deps.ctx, req)
-		require.ErrorIs(t, err, usecase_errors.ErrUserAlreadyExists)
-		require.Nil(t, resp)
-	})
-}
-
-func TestVerifyContactUseCase_Classical(t *testing.T) {
-	t.Run("Success_VerifyEmail", func(t *testing.T) {
-		deps := setupTestDeps(t)
-		uc := auth.NewVerifyContactUseCase(deps.userRepo, deps.sessionSpy, &noopNotifier{}, deps.taskSpy, deps.logger)
-		userID := uuid.New()
-
-		deps.pgxMock.ExpectExec(sqlMarkerUpdateEmailVerified).
-			WithArgs(pgxmock.AnyArg(), pgtype.Bool{Bool: true, Valid: true}).
-			WillReturnResult(pgxmock.NewResult("UPDATE", 1))
-
-		err := uc.Execute(deps.ctx, defaultVerifyContactRequest(userID))
-
-		require.NoError(t, err)
-		require.True(t, deps.sessionSpy.ValidateCodeCalled)
-		require.True(t, deps.sessionSpy.DeleteCodeCalled)
-	})
-
-	t.Run("Error_InvalidCode", func(t *testing.T) {
-		deps := setupTestDeps(t)
-		uc := auth.NewVerifyContactUseCase(deps.userRepo, &failingValidateSessionRepo{}, &noopNotifier{}, deps.taskSpy, deps.logger)
-
-		req := defaultVerifyContactRequest(uuid.New())
-		req.Code = "wrong"
-
-		require.ErrorIs(t, uc.Execute(deps.ctx, req), usecase_errors.ErrInvalidVerificationCode)
-	})
+	crypto, key := testVerificationCrypto(t)
+	tx := &registrationTestTx{id: uuid.New()}
+	service, err := auth.NewVerificationService(registrationTestRepo{tx}, crypto)
+	require.NoError(t, err)
+	uc := auth.NewRegisterUserUseCase(service, slog.New(slog.NewTextHandler(io.Discard, nil)), &allowAllRateLimiter{}, key)
+	req := defaultRegisterRequest()
+	res, err := uc.Execute(context.Background(), req)
+	require.NoError(t, err)
+	require.Equal(t, tx.id, res.ID)
+	require.False(t, tx.user.IsEmailVerified())
+	require.NotEmpty(t, tx.user.GetPasswordHash())
+	require.Error(t, domain.ComparePassword(tx.user.GetPasswordHash(), "a long test passphrase"))
+	require.Equal(t, tx.challenge.ID, res.VerificationID)
+	require.Equal(t, tx.challenge.ID, tx.notification.ChallengeID)
+	require.Len(t, tx.challenge.CodeMAC, 32)
+	binding := security.OTPBinding{ChallengeID: tx.challenge.ID, UserID: tx.id, Channel: string(tx.challenge.Channel), Contact: tx.challenge.Contact, Purpose: string(tx.challenge.Purpose)}
+	code, err := crypto.DecryptOTP(tx.notification.ID, binding, tx.notification.EncryptedPayload)
+	require.NoError(t, err)
+	require.True(t, crypto.VerifyOTP(binding, code, tx.challenge.CodeMAC))
+	tx.insertErr = domain.ErrUserConflict
+	_, err = uc.Execute(context.Background(), req)
+	require.ErrorIs(t, err, usecase_errors.ErrUserAlreadyExists)
+	req.Email = "invalid-email"
+	_, err = uc.Execute(context.Background(), req)
+	require.ErrorIs(t, err, usecase_errors.ErrInvalidRegistration)
+	restricted := auth.NewRegisterUserUseCase(service, slog.Default(), &restrictedRateLimiter{}, key)
+	_, err = restricted.Execute(context.Background(), req)
+	require.ErrorIs(t, err, usecase_errors.ErrTooManyAttempts)
 }
 
 func TestGetUserProfileUseCase_Classical(t *testing.T) {
@@ -466,8 +383,8 @@ func TestUpdateUserProfileUseCase_Classical(t *testing.T) {
 		req := defaultUpdateProfileRequest("valid-token-123")
 
 		deps.pgxMock.ExpectQuery(sqlMarkerFindUserByID).WithArgs(pgxmock.AnyArg()).WillReturnRows(defaultMockUserRow(userID))
-		deps.pgxMock.ExpectQuery(sqlMarkerFindUserByUsername).WithArgs(pgxmock.AnyArg()).WillReturnError(errors.New("no rows"))
-		deps.pgxMock.ExpectExec(sqlMarkerUpdateUser).WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg()).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		deps.pgxMock.ExpectExec("UpdateProfileFields").WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg()).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		deps.pgxMock.ExpectQuery(sqlMarkerFindUserByID).WithArgs(pgxmock.AnyArg()).WillReturnRows(buildMockUserRow(userID, "updated_user", "test@example.com", "hash", false, nil, ""))
 
 		resp, err := uc.Execute(deps.ctx, req)
 		require.NoError(t, err)
@@ -495,31 +412,6 @@ func TestUpdateUserProfileUseCase_Classical(t *testing.T) {
 
 		resp, err := uc.Execute(deps.ctx, defaultUpdateProfileRequest("token"))
 		require.ErrorIs(t, err, usecase_errors.ErrUserBlocked)
-		require.Nil(t, resp)
-	})
-}
-
-func TestLogoutUseCase_Classical(t *testing.T) {
-	t.Run("Success_Logout", func(t *testing.T) {
-		deps := setupTestDeps(t)
-		uc := auth.NewLogoutUseCase(deps.sessionSpy, deps.logger)
-		token := "session-token-xyz"
-
-		resp, err := uc.Execute(deps.ctx, defaultLogoutRequest(token))
-
-		require.NoError(t, err)
-		require.True(t, resp.Success)
-		require.True(t, deps.sessionSpy.ExistsCalled)
-		require.True(t, deps.sessionSpy.DeleteCalled)
-		require.Equal(t, token, deps.sessionSpy.CapturedToken)
-	})
-
-	t.Run("Error_InvalidSession", func(t *testing.T) {
-		deps := setupTestDeps(t)
-		uc := auth.NewLogoutUseCase(&mockSessionForLogout{existsResult: false}, deps.logger)
-
-		resp, err := uc.Execute(deps.ctx, defaultLogoutRequest("fake-token"))
-		require.ErrorIs(t, err, usecase_errors.ErrInvalidSession)
 		require.Nil(t, resp)
 	})
 }

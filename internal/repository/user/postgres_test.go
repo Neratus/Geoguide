@@ -26,7 +26,7 @@ var testPool *pgxpool.Pool
 var testQueries *postgreSQL.Queries
 
 func TestMain(m *testing.M) {
-	cfg, err := configPkg.LoadTest()
+	cfg, err := configPkg.LoadIsolatedTest()
 	if err != nil {
 		log.Fatalf("Failed to load test config: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestPostgresUserRepository(t *testing.T) {
 
 		found, err := repo.FindByUsername(ctx, "nonexistent_user")
 
-		require.Error(t, err)
+		require.NoError(t, err)
 		require.Nil(t, found)
 	})
 
@@ -174,7 +174,7 @@ func TestPostgresUserRepository(t *testing.T) {
 
 		found, err := repo.FindByEmail(ctx, "nonexistent@email.com")
 
-		require.Error(t, err)
+		require.NoError(t, err)
 		require.Nil(t, found)
 	})
 
@@ -208,6 +208,41 @@ func TestPostgresUserRepository(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "Germany", updated.GetCountryOfResidence())
 		require.Equal(t, originalUsername, updated.GetUsername())
+	})
+
+	t.Run("Update_PhoneVerification", func(t *testing.T) {
+		repo := setupTest(t)
+		ctx := context.Background()
+		user := builders.NewUserBuilder().Build()
+		user.SetPhone("+12025550101")
+		require.NoError(t, repo.Save(ctx, user))
+		require.NoError(t, repo.UpdatePhoneVerified(ctx, user.GetId(), true))
+
+		verified, err := repo.FindByID(ctx, user.GetId())
+		require.NoError(t, err)
+		require.True(t, verified.IsPhoneVerified())
+		verified.SetUsername("phone_verified_unchanged")
+		require.NoError(t, repo.Update(ctx, verified))
+
+		unchanged, err := repo.FindByID(ctx, user.GetId())
+		require.NoError(t, err)
+		require.Equal(t, "+12025550101", unchanged.GetPhone())
+		require.True(t, unchanged.IsPhoneVerified())
+
+		unchanged.SetPhone("+12025550102")
+		require.NoError(t, repo.Update(ctx, unchanged))
+		changed, err := repo.FindByID(ctx, user.GetId())
+		require.NoError(t, err)
+		require.Equal(t, "+12025550102", changed.GetPhone())
+		require.False(t, changed.IsPhoneVerified())
+
+		require.NoError(t, repo.UpdatePhoneVerified(ctx, user.GetId(), true))
+		changed.SetPhone("")
+		require.NoError(t, repo.Update(ctx, changed))
+		cleared, err := repo.FindByID(ctx, user.GetId())
+		require.NoError(t, err)
+		require.Empty(t, cleared.GetPhone())
+		require.False(t, cleared.IsPhoneVerified())
 	})
 
 	t.Run("Delete_Success", func(t *testing.T) {

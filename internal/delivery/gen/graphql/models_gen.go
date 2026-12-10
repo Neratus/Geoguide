@@ -22,7 +22,12 @@ type AddPlaceToTripInput struct {
 }
 
 type AuthToken struct {
-	Token string `json:"token"`
+	Token                  *string    `json:"token,omitempty"`
+	AccessExpiresAt        *time.Time `json:"accessExpiresAt,omitempty"`
+	SessionExpiresAt       *time.Time `json:"sessionExpiresAt,omitempty"`
+	RequiresPasswordChange *bool      `json:"requiresPasswordChange,omitempty"`
+	PasswordChangeProof    *string    `json:"passwordChangeProof,omitempty"`
+	ExpiresAt              *time.Time `json:"expiresAt,omitempty"`
 }
 
 type City struct {
@@ -48,6 +53,14 @@ type CityDetails struct {
 	CountryID   uuid.UUID    `json:"countryId"`
 	ImageID     *uuid.UUID   `json:"imageId,omitempty"`
 	ImageURL    *string      `json:"imageUrl,omitempty"`
+}
+
+type ContactChangeStartPayload struct {
+	RequiresCurrentFactor bool                      `json:"requiresCurrentFactor"`
+	ChallengeID           *uuid.UUID                `json:"challengeId,omitempty"`
+	CurrentFactorMethod   *string                   `json:"currentFactorMethod,omitempty"`
+	ExpiresAt             *time.Time                `json:"expiresAt,omitempty"`
+	Verification          *VerificationIssuePayload `json:"verification,omitempty"`
 }
 
 type Coordinates struct {
@@ -113,15 +126,38 @@ type District struct {
 }
 
 type EnableTwoFactorInput struct {
-	UserID uuid.UUID `json:"userId"`
-	Secret string    `json:"secret"`
-	Code   string    `json:"code"`
+	Secret string `json:"secret"`
+	Code   string `json:"code"`
 }
 
 type Error struct {
 	Message string  `json:"message"`
 	Code    *string `json:"code,omitempty"`
 	Field   *string `json:"field,omitempty"`
+}
+
+type FactorEnrollmentPayload struct {
+	ChallengeID         uuid.UUID `json:"challengeId"`
+	Method              string    `json:"method"`
+	ExpiresAt           time.Time `json:"expiresAt"`
+	SetupURI            *string   `json:"setupUri,omitempty"`
+	CurrentFactorMethod *string   `json:"currentFactorMethod,omitempty"`
+}
+
+type FactorEnrollmentResult struct {
+	BackupCodes []string `json:"backupCodes"`
+}
+
+type FactorManagementResult struct {
+	Completed   bool                     `json:"completed"`
+	BackupCodes []string                 `json:"backupCodes,omitempty"`
+	Enrollment  *FactorEnrollmentPayload `json:"enrollment,omitempty"`
+}
+
+type FactorStatus struct {
+	Method        string `json:"method"`
+	TotpRequired  bool   `json:"totpRequired"`
+	PhoneVerified bool   `json:"phoneVerified"`
 }
 
 type GenerateReportInput struct {
@@ -141,15 +177,22 @@ type Holiday struct {
 }
 
 type LoginInput struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+	Identifier *string `json:"identifier,omitempty"`
+	Username   *string `json:"username,omitempty"`
+	Password   string  `json:"password"`
 }
 
 type LoginPayload struct {
-	User              *User   `json:"user,omitempty"`
-	Token             *string `json:"token,omitempty"`
-	RequiresTwoFactor bool    `json:"requiresTwoFactor"`
-	ChallengeID       *string `json:"challengeId,omitempty"`
+	RequiresPasswordChange *bool      `json:"requiresPasswordChange,omitempty"`
+	PasswordChangeProof    *string    `json:"passwordChangeProof,omitempty"`
+	ExpiresAt              *time.Time `json:"expiresAt,omitempty"`
+	User                   *User      `json:"user,omitempty"`
+	Token                  *string    `json:"token,omitempty"`
+	RequiresTwoFactor      bool       `json:"requiresTwoFactor"`
+	ChallengeID            *string    `json:"challengeId,omitempty"`
+	SecondFactorMethod     *string    `json:"secondFactorMethod,omitempty"`
+	AccessExpiresAt        *time.Time `json:"accessExpiresAt,omitempty"`
+	SessionExpiresAt       *time.Time `json:"sessionExpiresAt,omitempty"`
 }
 
 type ModerateReviewInput struct {
@@ -184,6 +227,19 @@ type PaginationInput struct {
 	Offset *int `json:"offset,omitempty"`
 }
 
+type PasswordChangeContinuation struct {
+	RequiresTwoFactor   bool       `json:"requiresTwoFactor"`
+	ChallengeID         *string    `json:"challengeId,omitempty"`
+	SecondFactorMethod  *string    `json:"secondFactorMethod,omitempty"`
+	PasswordChangeProof *string    `json:"passwordChangeProof,omitempty"`
+	ExpiresAt           *time.Time `json:"expiresAt,omitempty"`
+}
+
+type PasswordForgotPayload struct {
+	VerificationID uuid.UUID `json:"verificationId"`
+	Message        string    `json:"message"`
+}
+
 type Place struct {
 	ID                  uuid.UUID      `json:"id"`
 	Name                string         `json:"name"`
@@ -210,12 +266,20 @@ type Query struct {
 }
 
 type RegisterUserInput struct {
-	Username           string     `json:"username"`
-	Email              string     `json:"email"`
-	Password           string     `json:"password"`
-	Phone              *string    `json:"phone,omitempty"`
-	BirthDate          *time.Time `json:"birthDate,omitempty"`
-	CountryOfResidence *string    `json:"countryOfResidence,omitempty"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+}
+
+type RegistrationPayload struct {
+	ID             uuid.UUID `json:"id"`
+	Username       string    `json:"username"`
+	Email          string    `json:"email"`
+	Message        string    `json:"message"`
+	VerificationID uuid.UUID `json:"verificationId"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+	ResendAfter    time.Time `json:"resendAfter"`
+	EmailVerified  bool      `json:"emailVerified"`
+	DeliveryStatus string    `json:"deliveryStatus"`
 }
 
 type Report struct {
@@ -341,12 +405,22 @@ type User struct {
 	FavoriteCategories []string   `json:"favoriteCategories"`
 	IsBlocked          bool       `json:"isBlocked"`
 	Role               UserRole   `json:"role"`
+	EmailVerified      *bool      `json:"emailVerified,omitempty"`
+	PhoneVerified      *bool      `json:"phoneVerified,omitempty"`
+	TwoFactorEnabled   *bool      `json:"twoFactorEnabled,omitempty"`
+}
+
+type VerificationIssuePayload struct {
+	VerificationID uuid.UUID `json:"verificationId"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+	ResendAfter    time.Time `json:"resendAfter"`
+	DeliveryStatus string    `json:"deliveryStatus"`
 }
 
 type VerifyContactInput struct {
-	UserID  uuid.UUID `json:"userId"`
-	Contact string    `json:"contact"`
-	Code    string    `json:"code"`
+	VerificationID uuid.UUID `json:"verificationId"`
+	Code           string    `json:"code"`
+	NewPassword    string    `json:"newPassword"`
 }
 
 type VerifyTwoFactorInput struct {

@@ -15,23 +15,23 @@ import (
 	"github.com/Neratus/geoguide/internal/repository/config"
 )
 
-const (
-	TestUser     = "testuser"
-	TestPassword = "TestPass123!"
-)
+const TestUser = "testuser"
 
 type TestClient struct {
 	baseURL string
+	origin  string
 	client  *http.Client
 	t       *testing.T
 	token   string
 }
 
 type testEnv struct {
-	dbURL  string
-	appURL string
-	cfg    *config.Config
-	repos  *repository.Repositories
+	password string
+	origin   string
+	dbURL    string
+	appURL   string
+	cfg      *config.Config
+	repos    *repository.Repositories
 }
 
 func NewTestClient(t *testing.T, env *testEnv) *TestClient {
@@ -39,6 +39,7 @@ func NewTestClient(t *testing.T, env *testEnv) *TestClient {
 	jar, _ := cookiejar.New(nil)
 	return &TestClient{
 		baseURL: env.appURL,
+		origin:  env.origin,
 		client: &http.Client{
 			Jar:     jar,
 			Timeout: 10 * time.Second,
@@ -53,8 +54,8 @@ func NewTestClient(t *testing.T, env *testEnv) *TestClient {
 func (c *TestClient) Login(username, password string) error {
 	c.t.Helper()
 	body, _ := json.Marshal(map[string]string{
-		"username": username,
-		"password": password,
+		"identifier": username,
+		"password":   password,
 	})
 	req, err := http.NewRequest("POST", c.baseURL+"/api/v1/auth/login", bytes.NewReader(body))
 	if err != nil {
@@ -66,22 +67,25 @@ func (c *TestClient) Login(username, password string) error {
 		return fmt.Errorf("login request: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("read login response: %w", err)
+	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("login failed: status=%d, body=%s", resp.StatusCode, string(raw))
+		return fmt.Errorf("login failed: status=%d", resp.StatusCode)
 	}
 	var result struct {
 		Token             string `json:"token"`
 		RequiresTwoFactor bool   `json:"requiresTwoFactor"`
 	}
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return fmt.Errorf("decode login response: %w, body=%s", err, string(raw))
+		return fmt.Errorf("decode login response: invalid JSON")
 	}
 	if result.RequiresTwoFactor {
 		return fmt.Errorf("login requires 2FA, but test user should not have 2FA enabled")
 	}
 	if result.Token == "" {
-		return fmt.Errorf("login returned empty token, body=%s", string(raw))
+		return fmt.Errorf("login returned empty token")
 	}
 	c.token = result.Token
 	return nil
@@ -98,8 +102,7 @@ func (c *TestClient) Logout() error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("logout: status=%d, body=%s", resp.StatusCode, string(body))
+		return fmt.Errorf("logout: status=%d", resp.StatusCode)
 	}
 	c.token = ""
 	return nil
@@ -120,6 +123,10 @@ func (c *TestClient) DoAPI(method, path string, body interface{}) (*http.Respons
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
+	if path == "/api/v1/auth/logout" || path == "/api/v1/auth/refresh" {
+		req.Header.Set("Origin", c.origin)
+		req.Header.Set("X-GeoGuide-CSRF", "1")
+	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
@@ -160,7 +167,7 @@ func WithUser(t *testing.T, env *testEnv, username, password string, fn func(c *
 	}
 	t.Cleanup(func() {
 		if err := c.Logout(); err != nil {
-			t.Logf("logout as %s failed (non-fatal): %v", username, err)
+			t.Errorf("logout as %s failed: %v", username, err)
 		}
 	})
 	fn(c)

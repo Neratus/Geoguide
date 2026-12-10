@@ -2,9 +2,9 @@
 SELECT 'up SQL query';
 CREATE UNIQUE INDEX ON "StaticPage" ("slug");
 
-CREATE INDEX ON "Country" ("name");
+-- CREATE INDEX ON "Country" ("name");
 
-CREATE INDEX ON "Country" ("capital_id");
+-- CREATE INDEX ON "Country" ("capital_id");
 
 CREATE INDEX ON "Holiday" ("country_id");
 
@@ -50,8 +50,6 @@ CREATE INDEX ON "TripPlace" ("place_id");
 
 CREATE INDEX ON "TripPlace" ("trip_id", "day_number");
 
-CREATE UNIQUE INDEX "unique_trip_place_day" ON "TripPlace" ("trip_id", "place_id", "day_number");
-
 
 -- +goose Down
 DROP INDEX IF EXISTS "StaticPage_slug_idx";
@@ -79,4 +77,3 @@ DROP INDEX IF EXISTS "Trip_start_date_end_date_idx";
 DROP INDEX IF EXISTS "TripPlace_trip_id_idx";
 DROP INDEX IF EXISTS "TripPlace_place_id_idx";
 DROP INDEX IF EXISTS "TripPlace_trip_id_day_number_idx";
-DROP INDEX IF EXISTS "unique_trip_place_day";

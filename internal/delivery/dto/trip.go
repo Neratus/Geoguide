@@ -64,6 +64,7 @@ type UserTripResponse struct {
 
 type DeleteTripRequest struct {
 	TripID domain.TripID
+	UserID domain.UserID
 }
 
 type UpdateTripRequest struct {

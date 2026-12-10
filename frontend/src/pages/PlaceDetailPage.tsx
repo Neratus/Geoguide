@@ -22,7 +22,7 @@ export default function PlaceDetailPage() {
                 setPlace(response.data);
                 setError(null);
             } catch (err: any) {
-                console.error("Error fetching place:", err);
+                console.error("Error fetching place:");
                 setError(err.response?.data?.error || "Failed to load place");
             } finally {
                 setLoading(false);
@@ -37,8 +37,8 @@ export default function PlaceDetailPage() {
             try {
                 const favs = await getFavourites({ limit: 1000 });
                 setIsFavourite(favs.some(f => f.id === id));
-            } catch (err) {
-                console.error("Failed to check favourite status", err);
+            } catch {
+                console.error("Failed to check favourite status");
             }
         };
         checkFavourite();

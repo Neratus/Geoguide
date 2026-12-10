@@ -2,14 +2,15 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/Neratus/geoguide/internal/domain"
-	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
+	"github.com/Neratus/geoguide/internal/domain/interfaces"
+	"github.com/Neratus/geoguide/internal/usecase/authsession"
 	"github.com/labstack/echo/v4"
 )
 
@@ -22,117 +23,65 @@ const (
 	RawTokenKey    contextKey = "rawToken"
 )
 
-func JWTAuthEcho(secret []byte) echo.MiddlewareFunc {
+func JWTAuthEcho(sessions *authsession.Service) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			req := c.Request()
-
-			publicGetPrefixes := []string{
-				"/api/v1/countries", "/api/v1/cities", "/api/v1/places",
-				"/api/v1/files", "/api/v1/holidays",
-				"/api/v2/countries", "/api/v2/cities", "/api/v2/places",
-				"/api/v2/files", "/api/v2/holidays",
+			if publicWithoutAuthentication(req) {
+				return next(c)
 			}
-			publicPaths := []string{
-				"/api/v1/auth/register", "/api/v1/auth/login",
-				"/api/v1/auth/2fa/verify", "/api/v1/auth/verify",
-				"/api/v2/auth/register", "/api/v2/auth/login",
-				"/api/v2/auth/2fa/verify", "/api/v2/auth/verify",
-				"/openapi.yaml", "/swagger",
-				"/api/v2/graphql", "/api/v2/playground",
+			optional := req.URL.Path == "/api/v2/graphql" || publicCatalog(req)
+			raw := req.Header.Get("Authorization")
+			if raw == "" && optional {
+				return next(c)
 			}
-
-			isPublic := false
-			if req.Method == http.MethodGet {
-				for _, prefix := range publicGetPrefixes {
-					if strings.HasPrefix(req.URL.Path, prefix) {
-						isPublic = true
-						break
-					}
-				}
+			parts := strings.Fields(raw)
+			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+				return echo.NewHTTPError(http.StatusUnauthorized, "missing or invalid authorization")
 			}
-			for _, p := range publicPaths {
-				if strings.HasPrefix(req.URL.Path, p) {
-					isPublic = true
-					break
-				}
+			session, err := sessions.Authenticate(req.Context(), parts[1])
+			if errors.Is(err, authsession.ErrPasswordChangeRequired) || errors.Is(err, authsession.ErrUnauthorized) || errors.Is(err, interfaces.ErrAuthSessionMissing) {
+				return echo.NewHTTPError(http.StatusUnauthorized, "invalid or expired session")
 			}
-
-			authHeader := req.Header.Get("Authorization")
-
-			if authHeader == "" {
-				if isPublic {
-					return next(c)
-				}
-				return echo.NewHTTPError(http.StatusUnauthorized, "missing authorization header")
-			}
-
-			parts := strings.Split(authHeader, " ")
-			if len(parts) != 2 || parts[0] != "Bearer" {
-				if isPublic {
-					return next(c)
-				}
-				return echo.NewHTTPError(http.StatusUnauthorized, "invalid authorization header format")
-			}
-
-			tokenStr := parts[1]
-			token, err := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
-				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-					return nil, jwt.ErrSignatureInvalid
-				}
-				return secret, nil
-			})
-			if err != nil || !token.Valid {
-				if isPublic {
-					return next(c)
-				}
-				return echo.NewHTTPError(http.StatusUnauthorized, "invalid or expired token")
-			}
-
-			claims, ok := token.Claims.(jwt.MapClaims)
-			if !ok {
-				if isPublic {
-					return next(c)
-				}
-				return echo.NewHTTPError(http.StatusUnauthorized, "invalid token claims")
-			}
-
-			tokenType, _ := claims["type"].(string)
-			if tokenType == "refresh" {
-				if isPublic {
-					return next(c)
-				}
-				return echo.NewHTTPError(http.StatusUnauthorized, "refresh token cannot be used for API access")
-			}
-
-			userIDStr, ok := claims["user_id"].(string)
-			if !ok {
-				if isPublic {
-					return next(c)
-				}
-				return echo.NewHTTPError(http.StatusUnauthorized, "missing user_id in token")
-			}
-
-			userID, err := uuid.Parse(userIDStr)
 			if err != nil {
-				if isPublic {
-					return next(c)
-				}
-				return echo.NewHTTPError(http.StatusUnauthorized, "invalid user_id format")
+				return echo.NewHTTPError(http.StatusServiceUnavailable, "authentication temporarily unavailable")
 			}
-
-			role, _ := claims["role"].(string)
-			isModerator := (role == domain.UserRoleModerator || role == domain.UserRoleAnalyst)
-
-			ctx := context.WithValue(req.Context(), UserIDKey, domain.UserID(userID))
-			ctx = context.WithValue(ctx, IsModeratorKey, isModerator)
-			ctx = context.WithValue(ctx, RoleKey, role)
-			ctx = context.WithValue(ctx, RawTokenKey, tokenStr)
-
+			ctx := context.WithValue(req.Context(), UserIDKey, domain.UserID(session.UserID))
+			ctx = context.WithValue(ctx, IsModeratorKey, session.Role == domain.UserRoleModerator)
+			ctx = context.WithValue(ctx, RoleKey, session.Role)
+			ctx = context.WithValue(ctx, RawTokenKey, parts[1])
 			c.SetRequest(req.WithContext(ctx))
 			return next(c)
 		}
 	}
+}
+
+func publicWithoutAuthentication(req *http.Request) bool {
+	if req.Method == http.MethodPost {
+		switch req.URL.Path {
+		case "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/verify", "/api/v1/auth/verify/resend", "/api/v1/auth/2fa/verify", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset", "/api/v1/auth/password/change":
+			return true
+		}
+	}
+	if req.Method == http.MethodGet || req.Method == http.MethodHead {
+		switch req.URL.Path {
+		case "/health", "/ready", "/openapi.yaml", "/swagger", "/api/v1/docs", "/documentation", "/api/v2/playground":
+			return true
+		}
+	}
+	return false
+}
+
+func publicCatalog(req *http.Request) bool {
+	if req.Method != http.MethodGet && req.Method != http.MethodHead {
+		return false
+	}
+	for _, prefix := range []string{"/api/v1/countries", "/api/v1/cities", "/api/v1/places", "/api/v1/files", "/api/v1/holidays", "/api/v2/countries", "/api/v2/cities", "/api/v2/places", "/api/v2/files", "/api/v2/holidays"} {
+		if req.URL.Path == prefix || strings.HasPrefix(req.URL.Path, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func LoggerEcho(next echo.HandlerFunc) echo.HandlerFunc {

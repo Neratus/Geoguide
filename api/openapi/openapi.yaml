@@ -8,7 +8,7 @@ info:
   contact:
     name: GeoGuide Team
 servers:
-  - url: http://localhost:8080
+  - url: /
     description: Development server
 
 tags:
@@ -40,6 +40,12 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: geoguide_refresh
+      description: 'HttpOnly cookie; Origin и X-GeoGuide-CSRF: 1 обязательны для refresh и logout с cookie.'
+
   schemas:
     ErrorResponse:
       type: object
@@ -48,12 +54,27 @@ components:
         error:
           type: string
           maxLength: 255
-          pattern: '^[^\x00-\x1F]*$'
+          pattern: ^[^\x00-\x1F]*$
         details:
           type: string
           maxLength: 1000
-          pattern: '^[^\x00-\x1F]*$'
-      required: [error]
+          pattern: ^[^\x00-\x1F]*$
+        code:
+          type: string
+          maxLength: 100
+        message:
+          type: string
+        verificationId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        resendAfter:
+          type: string
+          format: date-time
+      required:
+      - error
 
     Coordinates:
       type: object
@@ -67,116 +88,181 @@ components:
     RegisterUserRequest:
       type: object
       additionalProperties: false
-      required: [username, email, password]
+      required: [username, email]
       properties:
-        username: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+        username:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
+          description: Без @ и внутренних пробельных символов. Регистр сохраняется.
         email:
-          {
-            type: string,
-            format: email,
-            maxLength: 255,
-            pattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$',
-          }
-        password:
-          {
-            type: string,
-            minLength: 6,
-            maxLength: 72,
-            pattern: '^[^\x00-\x1F]*$',
-          }
-        phone: { type: string, maxLength: 50, pattern: '^[^\x00-\x1F]*$' }
-        birthDate:
-          {
-            type: string,
-            format: date,
-            maxLength: 10,
-            pattern: '^\d{4}-\d{2}-\d{2}$',
-          }
-        countryOfResidence:
-          { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          format: email
+          maxLength: 254
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          description: ASCII-адрес. Сервер нормализует регистр.
 
     RegisterUserResponse:
       type: object
       additionalProperties: false
       properties:
         id:
-          {
-            type: string,
-            format: uuid,
-            maxLength: 36,
-            pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          }
-        username: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        username:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
         email:
-          {
-            type: string,
-            format: email,
-            maxLength: 255,
-            pattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$',
-          }
-        message: { type: string, maxLength: 255, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          format: email
+          maxLength: 255
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+        message:
+          type: string
+          maxLength: 255
+          pattern: ^[^\x00-\x1F]*$
+        verificationId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        resendAfter:
+          type: string
+          format: date-time
+        deliveryStatus:
+          type: string
+          enum:
+          - pending
+        emailVerified:
+          type: boolean
+      required:
+      - id
+      - username
+      - email
+      - message
+      - verificationId
+      - expiresAt
+      - resendAfter
+      - deliveryStatus
+      - emailVerified
 
     VerifyContactRequest:
       type: object
       additionalProperties: false
-      required: [userId, contact, code]
       properties:
-        userId:
-          {
-            type: string,
-            format: uuid,
-            maxLength: 36,
-            pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          }
-        contact: { type: string, maxLength: 255, pattern: '^[^\x00-\x1F]*$' }
-        code: { type: string, minLength: 6, maxLength: 6, pattern: '^\d{6}$' }
+        verificationId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+          minLength: 6
+          maxLength: 6
+        newPassword:
+          type: string
+          minLength: 15
+          maxLength: 72
+          description: Choose the account password; maximum 72 UTF-8 bytes.
+      required:
+      - verificationId
+      - code
+      - newPassword
 
     LoginUserRequest:
       type: object
       additionalProperties: false
-      required: [username, password]
       properties:
-        username: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
-        password: { type: string, maxLength: 72, pattern: '^[^\x00-\x1F]*$' }
+        identifier:
+          type: string
+          maxLength: 255
+          description: Email или username
+        username:
+          type: string
+          maxLength: 255
+          deprecated: true
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          description: Не более 72 байт UTF-8.
+      required:
+      - password
+      anyOf:
+      - required:
+        - identifier
+      - required:
+        - username
+      description: Указать identifier или устаревшее username. Если оба переданы, они должны совпадать после удаления
+        внешних пробелов.
 
     LoginUserResponse:
       type: object
       additionalProperties: false
       properties:
+        requiresPasswordChange:
+          type: boolean
+        passwordChangeProof:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        expiresAt:
+          type: string
+          format: date-time
         id:
-          {
-            type: string,
-            format: uuid,
-            maxLength: 36,
-            pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          }
-        username: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        username:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
         email:
-          {
-            type: string,
-            format: email,
-            maxLength: 255,
-            pattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$',
-          }
-        token: { type: string, maxLength: 1000, pattern: '^[A-Za-z0-9._\-]+$' }
-        requiresTwoFactor: { type: boolean }
+          type: string
+          format: email
+          maxLength: 255
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+        token:
+          type: string
+          maxLength: 2048
+        requiresTwoFactor:
+          type: boolean
+        secondFactorMethod:
+          type: string
+          enum: [email, totp, sms]
         challengeId:
-          { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
+        accessExpiresAt:
+          type: string
+          format: date-time
+        sessionExpiresAt:
+          type: string
+          format: date-time
+      required:
+      - requiresTwoFactor
 
     EnableTwoFactorRequest:
       type: object
       additionalProperties: false
-      required: [userId, secret, code]
+      required:
+      - secret
+      - code
       properties:
-        userId:
-          {
-            type: string,
-            format: uuid,
-            maxLength: 36,
-            pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          }
-        secret: { type: string, maxLength: 100, pattern: "^[A-Z2-7=]+$" }
-        code: { type: string, maxLength: 10, pattern: '^\d{1,10}$' }
+        secret:
+          type: string
+          maxLength: 100
+          pattern: ^[A-Z2-7=]+$
+        code:
+          type: string
+          maxLength: 10
+          pattern: ^\d{1,10}$
 
     EnableTwoFactorResponse:
       type: object
@@ -192,68 +278,109 @@ components:
     VerifyTwoFactorRequest:
       type: object
       additionalProperties: false
-      required: [challengeId, code]
+      required:
+      - challengeId
+      - code
       properties:
         challengeId:
-          { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
-        code: { type: string, maxLength: 10, pattern: '^\d{1,10}$' }
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
+        code:
+          type: string
+          minLength: 1
+          maxLength: 72
+          description: TOTP или резервный код.
 
     TwoFactorResponse:
       type: object
       additionalProperties: false
       properties:
-        token: { type: string, maxLength: 1000, pattern: '^[A-Za-z0-9._\-]+$' }
+        requiresTwoFactor:
+          type: boolean
+        requiresPasswordChange:
+          type: boolean
+        passwordChangeProof:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        expiresAt:
+          type: string
+          format: date-time
+        token:
+          type: string
+          maxLength: 2048
+        accessExpiresAt:
+          type: string
+          format: date-time
+        sessionExpiresAt:
+          type: string
+          format: date-time
 
     GetUserProfileResponse:
       type: object
       additionalProperties: false
       properties:
         id:
-          {
-            type: string,
-            format: uuid,
-            maxLength: 36,
-            pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          }
-        username: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        username:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
         email:
-          {
-            type: string,
-            format: email,
-            maxLength: 255,
-            pattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$',
-          }
-        phone: { type: string, maxLength: 50, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          format: email
+          maxLength: 255
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+        phone:
+          type: string
+          maxLength: 50
+          pattern: ^[^\x00-\x1F]*$
         registeredAt:
-          {
-            type: string,
-            format: date-time,
-            maxLength: 30,
-            pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?$',
-          }
+          type: string
+          format: date-time
+          maxLength: 30
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?$
         birthDate:
-          {
-            type: string,
-            format: date,
-            maxLength: 10,
-            pattern: '^\d{4}-\d{2}-\d{2}$',
-          }
+          type: string
+          format: date
+          maxLength: 10
+          pattern: ^\d{4}-\d{2}-\d{2}$
         countryOfResidence:
-          { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
         avatarUrl:
-          { type: string, maxLength: 500, pattern: '^https?://[^\x00-\x1F]+$' }
+          type: string
+          maxLength: 500
+          pattern: ^https?://[^\x00-\x1F]+$
         favoriteCategories:
           type: array
           maxItems: 50
-          items: { type: string, maxLength: 50, pattern: '^[^\x00-\x1F]*$' }
-        isBlocked: { type: boolean }
+          items:
+            type: string
+            maxLength: 50
+            pattern: ^[^\x00-\x1F]*$
+        isBlocked:
+          type: boolean
         role:
-          {
-            type: string,
-            enum: [user, moderator, analyst],
-            maxLength: 20,
-            pattern: "^[a-z]+$",
-          }
+          type: string
+          enum:
+          - USER
+          - MODERATOR
+          - ANALYST
+          maxLength: 20
+          pattern: ^[A-Z]+$
+        emailVerified:
+          type: boolean
+        phoneVerified:
+          type: boolean
+        twoFactorEnabled:
+          type: boolean
 
     UpdateUserProfileRequest:
       type: object
@@ -1079,6 +1206,169 @@ components:
             pattern: '^\d{4}-\d{2}-\d{2}$',
           }
 
+    PasswordChangeStartRequest:
+      type: object
+      additionalProperties: false
+      required: [currentPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 72
+
+    PasswordChangeContinuation:
+      type: object
+      additionalProperties: false
+      properties:
+        requiresTwoFactor:
+          type: boolean
+        secondFactorMethod:
+          type: string
+          enum: [email, totp, sms]
+        challengeId:
+          type: string
+        passwordChangeProof:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        expiresAt:
+          type: string
+          format: date-time
+
+    PasswordChangeCompleteRequest:
+      type: object
+      additionalProperties: false
+      required: [passwordChangeProof, newPassword]
+      properties:
+        passwordChangeProof:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        newPassword:
+          type: string
+          minLength: 15
+          maxLength: 72
+
+    SessionTokenResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          maxLength: 2048
+        accessExpiresAt:
+          type: string
+          format: date-time
+        sessionExpiresAt:
+          type: string
+          format: date-time
+      required:
+      - token
+      - accessExpiresAt
+      - sessionExpiresAt
+
+    VerificationIssueResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        verificationId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        resendAfter:
+          type: string
+          format: date-time
+        deliveryStatus:
+          type: string
+          enum:
+          - pending
+      required:
+      - verificationId
+      - expiresAt
+      - resendAfter
+      - deliveryStatus
+
+    ResendVerificationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        verificationId:
+          type: string
+          format: uuid
+      required:
+      - verificationId
+
+    PasswordForgotRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+
+    PasswordForgotResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+        verificationId:
+          type: string
+          format: uuid
+      required:
+      - message
+      - verificationId
+
+    PasswordResetRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        verificationId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+          minLength: 6
+          maxLength: 6
+        newPassword:
+          type: string
+          minLength: 15
+          maxLength: 72
+          description: Минимум 15 Unicode-символов, максимум 72 байта UTF-8 (bcrypt).
+      required:
+      - verificationId
+      - code
+      - newPassword
+
+    MessageResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+      required:
+      - message
+
+    VerifyEmailResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+        emailVerified:
+          type: boolean
+      required:
+      - message
+      - emailVerified
+
   responses:
     Unauthorized:
       description: Unauthorized - Invalid or missing token
@@ -1106,75 +1396,243 @@ paths:
   # ---------- Auth ----------
   /api/v1/auth/register:
     post:
-      summary: Register new user
-      description: Создаёт нового пользователя и отправляет код подтверждения на email или телефон.
+      summary: Register user
+      description: Создаёт неподтверждённый аккаунт без пользовательского пароля, challenge и Outbox атомарно. Пароль устанавливается при подтверждении OTP. Письмо поставлено в очередь, не обязательно доставлено.
       operationId: registerUser
-      tags: [Auth]
+      tags:
+      - Auth
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/RegisterUserRequest" }
+            schema:
+              $ref: '#/components/schemas/RegisterUserRequest'
       responses:
-        "201":
-          description: User created, verification email sent
+        '201':
+          description: Создаёт неподтверждённый аккаунт без пользовательского пароля, challenge и Outbox атомарно. Пароль устанавливается при подтверждении OTP. Письмо поставлено в очередь, не обязательно доставлено.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/RegisterUserResponse" }
-        "400":
-          description: Validation error
+              schema:
+                $ref: '#/components/schemas/RegisterUserResponse'
+        '400':
+          description: Некорректный запрос
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Конфликт аккаунта
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Слишком большой запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Превышен лимит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security: []
 
   /api/v1/auth/verify:
     post:
-      summary: Verify email or phone with code
-      description: Подтверждает email или телефон пользователя по одноразовому коду.
+      summary: Verify email
+      description: Подтверждает email по verificationId и одноразовому коду и устанавливает пароль владельца почты.
       operationId: verifyContact
-      tags: [Auth]
+      tags:
+      - Auth
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/VerifyContactRequest" }
+            schema:
+              $ref: '#/components/schemas/VerifyContactRequest'
       responses:
-        "200": { description: Verified successfully }
-        "400": { description: Invalid code }
+        '200':
+          description: Подтверждает email по verificationId и одноразовому коду и устанавливает пароль владельца почты.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyEmailResponse'
+        '400':
+          description: Некорректный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Слишком большой запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Превышен лимит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security: []
 
   /api/v1/auth/login:
     post:
-      summary: Login with username/password
-      description: Аутентифицирует пользователя по логину и паролю; при включённой 2FA возвращает challengeId.
+      summary: Login by email or username
+      description: Login returns a session, a second-factor challenge or a restricted password change proof. No access or refresh token is issued for a continuation.
       operationId: login
-      tags: [Auth]
+      tags:
+      - Auth
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/LoginUserRequest" }
+            schema:
+              $ref: '#/components/schemas/LoginUserRequest'
       responses:
-        "200":
-          description: Login response (may require 2FA)
+        '200':
+          description: Session, second-factor challenge or password change proof.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/LoginUserResponse" }
+              schema:
+                $ref: '#/components/schemas/LoginUserResponse'
+          headers:
+            Set-Cookie:
+              description: Refresh cookie; HttpOnly, SameSite=Strict; Secure в production.
+              schema:
+                type: string
+        '400':
+          description: Некорректный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Неверные учётные данные или сессия
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Слишком большой запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Превышен лимит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security: []
 
   /api/v1/auth/logout:
     post:
       summary: Logout (invalidate token)
-      description: Инвалидирует текущий JWT-токен пользователя.
+      description: 'Отзывает сессию. Для cookie обязательны Origin и X-GeoGuide-CSRF: 1; альтернативно Bearer.'
       operationId: logout
-      tags: [Auth]
-      security: [{ BearerAuth: [] }]
+      tags:
+      - Auth
+      security:
+      - RefreshCookie: []
+      - BearerAuth: []
       responses:
-        "204": { description: Successfully logged out }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '204':
+          description: Сессия отозвана
+          headers:
+            Set-Cookie:
+              description: Refresh cookie; HttpOnly, SameSite=Strict; Secure в production.
+              schema:
+                type: string
+        '401':
+          description: Неверные учётные данные или сессия
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/v1/auth/2fa/enable:
     post:
-      summary: Enable TOTP 2FA for current user
-      description: Включает TOTP 2FA и возвращает backup-коды и otpauth URI.
+      summary: Deprecated legacy TOTP enrollment (disabled)
+      deprecated: true
+      description: Старый контракт отключён. Возвращает 403; используйте защищённую первичную настройку.
       operationId: enableTwoFactor
       tags: [Auth]
       security: [{ BearerAuth: [] }]
@@ -1184,30 +1642,78 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/EnableTwoFactorRequest" }
       responses:
-        "200":
-          description: 2FA enabled, returns backup codes and otpauth URI
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/EnableTwoFactorResponse" }
+        "403":
+          description: Legacy factor management disabled
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /api/v1/auth/2fa/verify:
     post:
-      summary: Verify 2FA code during login
-      description: Проверяет код 2FA во время входа и выдаёт JWT.
+      summary: Complete two-factor login
+      description: Проверяет TOTP или backup code, выдаёт сессию либо ограниченный proof для смены пароля.
       operationId: verifyTwoFactor
-      tags: [Auth]
+      tags:
+      - Auth
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/VerifyTwoFactorRequest" }
+            schema:
+              $ref: '#/components/schemas/VerifyTwoFactorRequest'
       responses:
-        "200":
-          description: Successful verification, returns JWT
+        '200':
+          description: Проверяет TOTP или backup code, выдаёт сессию либо ограниченный proof для смены пароля.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/TwoFactorResponse" }
+              schema:
+                $ref: '#/components/schemas/TwoFactorResponse'
+          headers:
+            Set-Cookie:
+              description: Refresh cookie; HttpOnly, SameSite=Strict; Secure в production.
+              schema:
+                type: string
+        '400':
+          description: Некорректный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Неверные учётные данные или сессия
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Слишком большой запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Превышен лимит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security: []
 
   /api/v1/auth/profile:
     get:
@@ -1243,57 +1749,1230 @@ paths:
         "400": { description: Validation error }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/v1/auth/verify/resend:
+    post:
+      summary: Resend email code
+      description: Выдаёт новый challenge; предыдущий становится недействительным.
+      operationId: resendVerification
+      tags:
+      - Auth
+      security: []
+      responses:
+        '202':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationIssueResponse'
+        '400':
+          description: Некорректный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Слишком большой запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Превышен лимит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+
+  /api/v1/auth/refresh:
+    post:
+      summary: Rotate refresh token
+      description: 'Обязательны Origin и X-GeoGuide-CSRF: 1.'
+      operationId: refreshSession
+      tags:
+      - Auth
+      security:
+      - RefreshCookie: []
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTokenResponse'
+          headers:
+            Set-Cookie:
+              description: Refresh cookie; HttpOnly, SameSite=Strict; Secure в production.
+              schema:
+                type: string
+        '401':
+          description: Неверные учётные данные или сессия
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/password/forgot:
+    post:
+      summary: Request password recovery
+      description: Одинаковый ответ для подходящего и отсутствующего аккаунта; UUID может быть фиктивным.
+      operationId: forgotPassword
+      tags:
+      - Auth
+      security: []
+      responses:
+        '202':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordForgotResponse'
+        '400':
+          description: Некорректный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Слишком большой запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Превышен лимит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordForgotRequest'
+
+  /api/v1/auth/password/reset:
+    post:
+      summary: Reset password
+      description: Меняет пароль и отзывает старые сессии через auth_version.
+      operationId: resetPassword
+      tags:
+      - Auth
+      security: []
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Некорректный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Доступ запрещён или email не подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Слишком большой запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Превышен лимит
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+
+  /api/v1/auth/contact/change/start:
+    post:
+      summary: Start secure contact change after password proof
+      operationId: startContactChange
+      tags:
+      - Auth
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - email
+                  - phone
+                contact:
+                  type: string
+                  maxLength: 254
+                currentPassword:
+                  type: string
+                  writeOnly: true
+                  maxLength: 72
+              required:
+              - kind
+              - contact
+              - currentPassword
+      responses:
+        '200':
+          description: Contact change continuation
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - requiresCurrentFactor
+                properties:
+                  requiresCurrentFactor:
+                    type: boolean
+                  challengeId:
+                    type: string
+                    format: uuid
+                  currentFactorMethod:
+                    type: string
+                    enum:
+                    - email
+                    - sms
+                    - totp
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  verification:
+                    $ref: '#/components/schemas/VerificationIssueResponse'
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/contact/change/verify-current:
+    post:
+      summary: Confirm current factor before issuing OTP to new contact
+      operationId: verifyContactChangeCurrent
+      tags:
+      - Auth
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - email
+                  - phone
+                contact:
+                  type: string
+                  maxLength: 254
+                challengeId:
+                  type: string
+                  format: uuid
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  maxLength: 6
+              required:
+              - kind
+              - contact
+              - challengeId
+              - code
+      responses:
+        '202':
+          description: Contact change continuation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationIssueResponse'
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/contact/change/complete:
+    post:
+      summary: Verify new contact and revoke previous sessions
+      operationId: completeContactChange
+      tags:
+      - Auth
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                verificationId:
+                  type: string
+                  format: uuid
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  maxLength: 6
+              required:
+              - verificationId
+              - code
+      responses:
+        '204':
+          description: Contact verified; sign in again
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/phone/start:
+    post:
+      summary: Legacy phone verification (disabled; use secure contact change)
+      deprecated: true
+      operationId: startPhoneVerification
+      tags:
+      - Auth
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                phone:
+                  type: string
+                  pattern: ^\+[1-9][0-9]{6,14}$
+                  maxLength: 16
+              required:
+              - phone
+      responses:
+        '202':
+          description: SMS queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationIssueResponse'
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/phone/verify:
+    post:
+      summary: Legacy phone confirmation (disabled; use secure contact change)
+      deprecated: true
+      operationId: verifyPhone
+      tags:
+      - Auth
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                verificationId:
+                  type: string
+                  format: uuid
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  maxLength: 6
+              required:
+              - verificationId
+              - code
+      responses:
+        '204':
+          description: Phone verified; sign in again
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/2fa/enrollment/start:
+    post:
+      summary: startFactorEnrollment
+      operationId: startFactorEnrollment
+      tags:
+      - Auth
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - currentPassword
+              - method
+              properties:
+                currentPassword:
+                  type: string
+                  format: password
+                method:
+                  type: string
+                  enum:
+                  - email
+                  - totp
+                  - sms
+                  - none
+                  - backup_codes
+      responses:
+        '200':
+          description: Enrollment continuation or result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - challengeId
+                - method
+                - expiresAt
+                properties:
+                  challengeId:
+                    type: string
+                    format: uuid
+                  method:
+                    type: string
+                    enum:
+                    - email
+                    - totp
+                    - sms
+                    - none
+                    - backup_codes
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  setupUri:
+                    type: string
+                  currentFactorMethod:
+                    type: string
+                    enum: [email, sms, totp]
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/2fa/enrollment/verify-current:
+    post:
+      operationId: verifyCurrentFactor
+      summary: Verify current factor before replacement or disabling
+      tags: [Auth]
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId, method, code]
+              properties:
+                challengeId: {type: string, format: uuid}
+                method: {type: string, enum: [none, email, sms, totp, backup_codes]}
+                code: {type: string}
+      responses:
+        '200':
+          description: Disabled, backup codes regenerated, or new enrollment continuation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [completed]
+                properties:
+                  completed: {type: boolean}
+                  backupCodes:
+                    type: array
+                    nullable: true
+                    items: {type: string}
+                  enrollment:
+                    type: object
+                    required: [challengeId, method, expiresAt]
+                    properties:
+                      challengeId: {type: string, format: uuid}
+                      method: {type: string, enum: [email, sms, totp]}
+                      expiresAt: {type: string, format: date-time}
+                      setupUri: {type: string}
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/2fa/status:
+    get:
+      operationId: getFactorStatus
+      summary: Get current second factor and role policy
+      tags: [Auth]
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Current factor status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [method, totpRequired, phoneVerified]
+                properties:
+                  method: {type: string, enum: [none, email, sms, totp]}
+                  totpRequired: {type: boolean}
+                  phoneVerified: {type: boolean}
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/2fa/enrollment/complete:
+    post:
+      summary: completeFactorEnrollment
+      operationId: completeFactorEnrollment
+      tags:
+      - Auth
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - challengeId
+              - code
+              properties:
+                challengeId:
+                  type: string
+                  format: uuid
+                code:
+                  type: string
+      responses:
+        '200':
+          description: Enrollment continuation or result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - backupCodes
+                properties:
+                  backupCodes:
+                    type: array
+                    items:
+                      type: string
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/password/change/start:
+    post:
+      summary: startPasswordChange
+      description: Verify current password in an authenticated session.
+      operationId: startPasswordChange
+      tags: [Auth]
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeStartRequest'
+      responses:
+        '200':
+          description: Challenge or password change proof.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordChangeContinuation'
+        '400':
+          description: Invalid input or proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: JSON required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/password/change/verify:
+    post:
+      summary: verifyPasswordChangeFactor
+      description: Verify the second factor bound to the current session.
+      operationId: verifyPasswordChangeFactor
+      tags: [Auth]
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyTwoFactorRequest'
+      responses:
+        '200':
+          description: Challenge or password change proof.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordChangeContinuation'
+        '400':
+          description: Invalid input or proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: JSON required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/password/change:
+    post:
+      summary: completePasswordChange
+      description: Consume proof and replace password. Bearer required for voluntary proof; omit for due proof.
+      operationId: completePasswordChange
+      tags: [Auth]
+      security: [{}, { BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeCompleteRequest'
+      responses:
+        '204':
+          description: Password changed; sign in again.
+        '400':
+          description: Invalid input or proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid session or credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: JSON required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   # ---------- Countries ----------
   /api/v1/countries:
     get:
       summary: List countries with pagination and search
       description: Возвращает список стран с пагинацией и поиском по названию.
       operationId: getCountries
-      tags: [Countries]
+      tags:
+      - Countries
       parameters:
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
-        - name: search
-          in: query
-          schema: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
       responses:
-        "200":
+        '200':
           description: List of countries
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/CountryResponse" }
+                items:
+                  $ref: '#/components/schemas/CountryResponse'
+      security: []
 
   /api/v1/countries/{id}:
     get:
       summary: Get detailed country information including holidays
       description: Возвращает подробную информацию о стране, включая праздники.
       operationId: getCountry
-      tags: [Countries]
+      tags:
+      - Countries
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       responses:
-        "200":
+        '200':
           description: Detailed country data
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GetCountryResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/GetCountryResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   # ---------- Cities ----------
   /api/v1/countries/{countryId}/cities:
@@ -1301,233 +2980,294 @@ paths:
       summary: List cities by country
       description: Возвращает список городов указанной страны с пагинацией.
       operationId: getCitiesByCountry
-      tags: [Cities]
+      tags:
+      - Cities
       parameters:
-        - name: countryId
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
+      - name: countryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
       responses:
-        "200":
+        '200':
           description: List of cities
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/CityResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+                items:
+                  $ref: '#/components/schemas/CityResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   /api/v1/cities:
     get:
       summary: Search cities by name
       description: Ищет города по подстроке в названии.
       operationId: searchCities
-      tags: [Cities]
+      tags:
+      - Cities
       parameters:
-        - name: query
-          in: query
-          required: false
-          schema: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
+      - name: query
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
       responses:
-        "200":
+        '200':
           description: Matching cities
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/CityResponse" }
+                items:
+                  $ref: '#/components/schemas/CityResponse'
+      security: []
 
   /api/v1/cities/{id}:
     get:
       summary: Get city by ID
       description: Возвращает подробную информацию о городе по его идентификатору.
       operationId: getCity
-      tags: [Cities]
+      tags:
+      - Cities
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       responses:
-        "200":
+        '200':
           description: City details
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GetCityResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/GetCityResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   /api/v1/cities/{cityId}/districts:
     get:
       summary: Get districts of a city
       description: Возвращает список районов указанного города.
       operationId: getDistrictsByCity
-      tags: [Cities]
+      tags:
+      - Cities
       parameters:
-        - name: cityId
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
       responses:
-        "200":
+        '200':
           description: List of districts
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/DistrictResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+                items:
+                  $ref: '#/components/schemas/DistrictResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   /api/v1/cities/{cityId}/transports:
     get:
       summary: Get transport nodes in a city
       description: Возвращает список транспортных узлов (аэропорты, вокзалы и т.п.) в городе.
       operationId: getTransportNodesByCity
-      tags: [Cities]
+      tags:
+      - Cities
       parameters:
-        - name: cityId
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
       responses:
-        "200":
+        '200':
           description: List of transport nodes
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/TransportNodeResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+                items:
+                  $ref: '#/components/schemas/TransportNodeResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   # ---------- Places ----------
   /api/v1/places:
     get:
       summary: List places (optionally filtered by city and/or category)
-      description: |
-        Возвращает список мест. Можно фильтровать по городу (`cityId`) и/или категории (`category`).
+      description: 'Возвращает список мест. Можно фильтровать по городу (`cityId`) и/или категории (`category`).
+
         Если передан `cityId` — фильтр по городу с опциональной категорией и сортировкой.
+
         Если передан только `category` — глобальный поиск по категории.
+
+        '
       operationId: getPlaces
-      tags: [Places]
+      tags:
+      - Places
       parameters:
-        - name: cityId
-          in: query
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
-        - name: category
-          in: query
-          schema: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
-        - name: sortBy
-          in: query
-          schema:
-            {
-              type: string,
-              enum: [rating, name, visits],
-              maxLength: 20,
-              pattern: "^[a-z]+$",
-            }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
+      - name: cityId
+        in: query
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      - name: category
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
+      - name: sortBy
+        in: query
+        schema:
+          type: string
+          enum:
+          - rating
+          - name
+          - visits
+          maxLength: 20
+          pattern: ^[a-z]+$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
       responses:
-        "200":
+        '200':
           description: List of places
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/PlaceResponse" }
-        "400":
+                items:
+                  $ref: '#/components/schemas/PlaceResponse'
+        '400':
           description: Neither cityId nor category provided
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   /api/v1/places/{id}:
     get:
       summary: Get detailed place information with reviews
       description: Возвращает подробную информацию о месте вместе с отзывами.
       operationId: getPlace
-      tags: [Places]
+      tags:
+      - Places
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       responses:
-        "200":
+        '200':
           description: Place details
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/PlaceResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/PlaceResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   # ---------- Trips ----------
   /api/v1/trips:
@@ -1716,52 +3456,55 @@ paths:
       summary: Get holidays by date
       description: Возвращает список праздников, приходящихся на указанную дату.
       operationId: getHolidaysByDate
-      tags: [Content]
+      tags:
+      - Content
       parameters:
-        - name: date
-          in: query
-          required: true
-          schema:
-            {
-              type: string,
-              format: date,
-              maxLength: 10,
-              pattern: '^\d{4}-\d{2}-\d{2}$',
-            }
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          maxLength: 10
+          pattern: ^\d{4}-\d{2}-\d{2}$
       responses:
-        "200":
+        '200':
           description: List of holidays
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 500
-                items: { $ref: "#/components/schemas/HolidayResponse" }
+                items:
+                  $ref: '#/components/schemas/HolidayResponse'
+      security: []
 
   /api/v1/files/{id}:
     get:
       summary: Get static page by ID (any status)
       description: Возвращает статическую страницу по её идентификатору в любом статусе.
       operationId: getStaticPage
-      tags: [Content]
+      tags:
+      - Content
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       responses:
-        "200":
+        '200':
           description: Static page content
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/StaticPageResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/StaticPageResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
 
   # ---------- Reviews ----------
   /api/v1/places/{placeId}/reviews:
@@ -1769,68 +3512,87 @@ paths:
       summary: Create a review for a place
       description: Создаёт отзыв о месте; отзыв попадает на модерацию.
       operationId: createReview
-      tags: [Reviews]
-      security: [{ BearerAuth: [] }]
+      tags:
+      - Reviews
+      security:
+      - BearerAuth: []
       parameters:
-        - name: placeId
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CreateReviewRequest" }
+            schema:
+              $ref: '#/components/schemas/CreateReviewRequest'
       responses:
-        "201":
+        '201':
           description: Review created (pending moderation)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CreateReviewResponse" }
-        "400": { description: Validation error }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/CreateReviewResponse'
+        '400':
+          description: Validation error
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
     get:
       summary: Get reviews for a place
-      description: Возвращает отзывы о месте; при необходимости только одобренные.
+      description: Возвращает отзывы о месте; при необходимости только одобренные. Неподтверждённые отзывы доступны
+        только MODERATOR.
       operationId: getReviewsByPlace
-      tags: [Reviews]
+      tags:
+      - Reviews
       parameters:
-        - name: placeId
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
-        - name: onlyApproved
-          in: query
-          schema: { type: boolean, default: true }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      - name: onlyApproved
+        in: query
+        schema:
+          type: boolean
+          default: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
       responses:
-        "200":
+        '200':
           description: List of reviews
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/ReviewBriefResponse" }
-        "404": { $ref: "#/components/responses/NotFound" }
+                items:
+                  $ref: '#/components/schemas/ReviewBriefResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security: []
 
   /api/v1/users/me/reviews:
     get:
@@ -1886,124 +3648,170 @@ paths:
     get:
       operationId: getUsers
       summary: Get list of users (moderator only)
-      description: Возвращает список пользователей с пагинацией и поиском; доступно модераторам.
-      tags: [Admin]
-      security: [{ BearerAuth: [] }]
+      description: Возвращает список пользователей с пагинацией и поиском; доступно модераторам. Требуется роль MODERATOR.
+      tags:
+      - Admin
+      security:
+      - BearerAuth: []
       parameters:
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
-        - name: search
-          in: query
-          schema: { type: string, maxLength: 100, pattern: '^[^\x00-\x1F]*$' }
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+          pattern: ^[^\x00-\x1F]*$
       responses:
-        "200":
+        '200':
           description: List of users
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/UserResponse" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+                items:
+                  $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       operationId: moderateUser
       summary: Block/unblock user (moderator only)
-      description: |
-        Блокирует или разблокирует пользователя; доступно только модераторам.
-        Идентификатор пользователя передаётся в теле запроса (`ModerateUserRequest.userId`).
-      tags: [Admin]
-      security: [{ BearerAuth: [] }]
+      description: "Блокирует или разблокирует пользователя; доступно только модераторам.\nИдентификатор пользователя\
+        \ передаётся в теле запроса (`ModerateUserRequest.userId`).\n Требуется роль MODERATOR."
+      tags:
+      - Admin
+      security:
+      - BearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ModerateUserRequest" }
+            schema:
+              $ref: '#/components/schemas/ModerateUserRequest'
       responses:
-        "200":
+        '200':
           description: User moderation result
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ModerateUserResponse" }
-        "400":
+              schema:
+                $ref: '#/components/schemas/ModerateUserResponse'
+        '400':
           description: Validation error
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/moderation/reviews:
     get:
       operationId: getPendingReviews
       summary: Get reviews for moderation (moderator/analyst)
-      description: |
-        Возвращает отзывы для модерации. Фильтр `isApproved`:
-        `false` — ожидающие модерации (по умолчанию), `true` — уже одобренные.
-      tags: [Admin]
-      security: [{ BearerAuth: [] }]
+      description: "Возвращает отзывы для модерации. Фильтр `isApproved`:\n`false` — ожидающие модерации (по умолчанию),\
+        \ `true` — уже одобренные.\n Требуется роль MODERATOR."
+      tags:
+      - Admin
+      security:
+      - BearerAuth: []
       parameters:
-        - name: isApproved
-          in: query
-          schema: { type: boolean, default: false }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0, minimum: 0 }
+      - name: isApproved
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
       responses:
-        "200":
+        '200':
           description: List of reviews pending moderation
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 100
-                items: { $ref: "#/components/schemas/ReviewBriefResponse" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+                items:
+                  $ref: '#/components/schemas/ReviewBriefResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       summary: Moderate a review (moderators only)
-      description: Одобряет или отклоняет отзыв; идентификатор отзыва передаётся в теле запроса.
+      description: Одобряет или отклоняет отзыв; идентификатор отзыва передаётся в теле запроса. Требуется роль MODERATOR.
       operationId: moderateReview
-      tags: [Admin]
-      security: [{ BearerAuth: [] }]
+      tags:
+      - Admin
+      security:
+      - BearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ModerateReviewRequest" }
+            schema:
+              $ref: '#/components/schemas/ModerateReviewRequest'
       responses:
-        "200":
+        '200':
           description: Moderation result
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ModerateReviewResponse" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+              schema:
+                $ref: '#/components/schemas/ModerateReviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   # ---------- Analytics & SSE ----------
   /api/v1/analytics/reports:
     post:
       summary: Request analytics report generation (Async)
       description: Запускает асинхронную генерацию аналитического отчёта и возвращает Location для стриминга статуса.
+        Требуется роль ANALYST.
       operationId: generateReport
-      tags: [Analytics]
-      security: [{ BearerAuth: [] }]
+      tags:
+      - Analytics
+      security:
+      - BearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/GenerateReportRequest" }
+            schema:
+              $ref: '#/components/schemas/GenerateReportRequest'
       responses:
-        "202":
+        '202':
           description: Report generation started
           headers:
             Location:
@@ -2011,45 +3819,52 @@ paths:
               schema:
                 type: string
                 maxLength: 500
-                pattern: '^/[^\x00-\x1F]+$'
-                example: "/api/v1/analytics/reports/123e4567-e89b-12d3-a456-426614174000/stream"
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+                pattern: ^/[^\x00-\x1F]+$
+                example: /api/v1/analytics/reports/123e4567-e89b-12d3-a456-426614174000/stream
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /api/v1/analytics/reports/{reportId}/stream:
     get:
       summary: Stream report generation status and result (SSE)
-      description: |
-        Server-Sent Events (SSE) endpoint for asynchronous report generation.
-        Returns a stream of events: `data: {"status": "processing", "progress": 50}` 
-        followed by `data: {"status": "completed", "url": "/reports/123.csv"}`.
+      description: "Server-Sent Events (SSE) endpoint for asynchronous report generation.\nReturns a stream of events:\
+        \ `data: {\"status\": \"processing\", \"progress\": 50}` \nfollowed by `data: {\"status\": \"completed\",\
+        \ \"url\": \"/reports/123.csv\"}`.\n Требуется роль ANALYST."
       operationId: streamReportStatus
-      tags: [Analytics]
-      security: [{ BearerAuth: [] }]
+      tags:
+      - Analytics
+      security:
+      - BearerAuth: []
       parameters:
-        - name: reportId
-          in: path
-          required: true
-          schema:
-            {
-              type: string,
-              format: uuid,
-              maxLength: 36,
-              pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-            }
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          maxLength: 36
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       responses:
-        "200":
+        '200':
           description: Server-Sent Events stream
           content:
             text/event-stream:
               schema:
                 type: string
-                description: "data: {\"status\": \"completed\", \"url\": \"...\"}\n\n"
+                description: 'data: {"status": "completed", "url": "..."}
+
+
+                  '
                 maxLength: 10000
-                pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$'
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
+                pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   # ---------- Favourites ----------
   /api/v1/favourites:

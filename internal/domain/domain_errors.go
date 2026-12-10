@@ -20,7 +20,7 @@ var (
 	ErrEmptyPasswordHash  = errors.New("password hash cannot be empty")
 	ErrEmptyPassword      = errors.New("password cannot be empty")
 	ErrPasswordTooShort   = errors.New("password must be at least 6 characters")
-	ErrPasswordTooLong    = errors.New("password exceeds maximum length of 72 characters")
+	ErrPasswordTooLong    = errors.New("password exceeds maximum length of 72 bytes")
 
 	ErrEmptyCityName          = errors.New("city name cannot be empty")
 	ErrCityNameTooLong        = errors.New("city name exceeds maximum length of 255 characters")
@@ -109,7 +109,6 @@ var (
 	ErrInvalidPhoneFormat      = errors.New("invalid phone number format")
 	ErrInvalidURLFormat        = errors.New("invalid URL format")
 
-	ErrInvalidPhone    = errors.New("invalid format of phone")
 	ErrInvalidWebsite  = errors.New("invalid format of website")
 	ErrInvalidUserRole = errors.New("invalid user role")
 
@@ -118,4 +117,6 @@ var (
 	ErrTripNotFound       = errors.New("trip not found")
 	ErrPlaceNotFound      = errors.New("place not found")
 	ErrReviewNotFound     = errors.New("review not found")
+
+	ErrNewPasswordTooShort = errors.New("new password must be at least 15 characters")
 )

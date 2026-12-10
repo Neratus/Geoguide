@@ -40,7 +40,12 @@ type DirectiveRoot struct {
 
 type ComplexityRoot struct {
 	AuthToken struct {
-		Token func(childComplexity int) int
+		AccessExpiresAt        func(childComplexity int) int
+		ExpiresAt              func(childComplexity int) int
+		PasswordChangeProof    func(childComplexity int) int
+		RequiresPasswordChange func(childComplexity int) int
+		SessionExpiresAt       func(childComplexity int) int
+		Token                  func(childComplexity int) int
 	}
 
 	City struct {
@@ -66,6 +71,14 @@ type ComplexityRoot struct {
 		Population  func(childComplexity int) int
 		Timezone    func(childComplexity int) int
 		TravelTips  func(childComplexity int) int
+	}
+
+	ContactChangeStartPayload struct {
+		ChallengeID           func(childComplexity int) int
+		CurrentFactorMethod   func(childComplexity int) int
+		ExpiresAt             func(childComplexity int) int
+		RequiresCurrentFactor func(childComplexity int) int
+		Verification          func(childComplexity int) int
 	}
 
 	Coordinates struct {
@@ -120,6 +133,30 @@ type ComplexityRoot struct {
 		Message func(childComplexity int) int
 	}
 
+	FactorEnrollmentPayload struct {
+		ChallengeID         func(childComplexity int) int
+		CurrentFactorMethod func(childComplexity int) int
+		ExpiresAt           func(childComplexity int) int
+		Method              func(childComplexity int) int
+		SetupURI            func(childComplexity int) int
+	}
+
+	FactorEnrollmentResult struct {
+		BackupCodes func(childComplexity int) int
+	}
+
+	FactorManagementResult struct {
+		BackupCodes func(childComplexity int) int
+		Completed   func(childComplexity int) int
+		Enrollment  func(childComplexity int) int
+	}
+
+	FactorStatus struct {
+		Method        func(childComplexity int) int
+		PhoneVerified func(childComplexity int) int
+		TotpRequired  func(childComplexity int) int
+	}
+
 	Holiday struct {
 		Date        func(childComplexity int) int
 		Description func(childComplexity int) int
@@ -129,32 +166,52 @@ type ComplexityRoot struct {
 	}
 
 	LoginPayload struct {
-		ChallengeID       func(childComplexity int) int
-		RequiresTwoFactor func(childComplexity int) int
-		Token             func(childComplexity int) int
-		User              func(childComplexity int) int
+		AccessExpiresAt        func(childComplexity int) int
+		ChallengeID            func(childComplexity int) int
+		ExpiresAt              func(childComplexity int) int
+		PasswordChangeProof    func(childComplexity int) int
+		RequiresPasswordChange func(childComplexity int) int
+		RequiresTwoFactor      func(childComplexity int) int
+		SecondFactorMethod     func(childComplexity int) int
+		SessionExpiresAt       func(childComplexity int) int
+		Token                  func(childComplexity int) int
+		User                   func(childComplexity int) int
 	}
 
 	Mutation struct {
-		AddFavourite        func(childComplexity int, placeID uuid.UUID) int
-		AddPlaceToTrip      func(childComplexity int, tripID uuid.UUID, input AddPlaceToTripInput) int
-		CreateReview        func(childComplexity int, input CreateReviewInput) int
-		CreateTrip          func(childComplexity int, input CreateTripInput) int
-		DeleteReview        func(childComplexity int, id uuid.UUID) int
-		DeleteTrip          func(childComplexity int, id uuid.UUID) int
-		EnableTwoFactor     func(childComplexity int, input EnableTwoFactorInput) int
-		GenerateReport      func(childComplexity int, input GenerateReportInput) int
-		Login               func(childComplexity int, input LoginInput) int
-		Logout              func(childComplexity int) int
-		ModerateReview      func(childComplexity int, input ModerateReviewInput) int
-		ModerateUser        func(childComplexity int, input ModerateUserInput) int
-		RegisterUser        func(childComplexity int, input RegisterUserInput) int
-		RemoveFavourite     func(childComplexity int, placeID uuid.UUID) int
-		RemovePlaceFromTrip func(childComplexity int, tripID uuid.UUID, placeID uuid.UUID) int
-		UpdateTrip          func(childComplexity int, id uuid.UUID, input UpdateTripInput) int
-		UpdateUserProfile   func(childComplexity int, input UpdateUserProfileInput) int
-		VerifyContact       func(childComplexity int, input VerifyContactInput) int
-		VerifyTwoFactor     func(childComplexity int, input VerifyTwoFactorInput) int
+		AddFavourite               func(childComplexity int, placeID uuid.UUID) int
+		AddPlaceToTrip             func(childComplexity int, tripID uuid.UUID, input AddPlaceToTripInput) int
+		CompleteContactChange      func(childComplexity int, verificationID uuid.UUID, code string) int
+		CompleteFactorEnrollment   func(childComplexity int, challengeID uuid.UUID, code string) int
+		CompletePasswordChange     func(childComplexity int, passwordChangeProof string, newPassword string) int
+		CreateReview               func(childComplexity int, input CreateReviewInput) int
+		CreateTrip                 func(childComplexity int, input CreateTripInput) int
+		DeleteReview               func(childComplexity int, id uuid.UUID) int
+		DeleteTrip                 func(childComplexity int, id uuid.UUID) int
+		EnableTwoFactor            func(childComplexity int, input EnableTwoFactorInput) int
+		ForgotPassword             func(childComplexity int, email string) int
+		GenerateReport             func(childComplexity int, input GenerateReportInput) int
+		Login                      func(childComplexity int, input LoginInput) int
+		Logout                     func(childComplexity int) int
+		ModerateReview             func(childComplexity int, input ModerateReviewInput) int
+		ModerateUser               func(childComplexity int, input ModerateUserInput) int
+		RegisterUser               func(childComplexity int, input RegisterUserInput) int
+		RemoveFavourite            func(childComplexity int, placeID uuid.UUID) int
+		RemovePlaceFromTrip        func(childComplexity int, tripID uuid.UUID, placeID uuid.UUID) int
+		ResendVerification         func(childComplexity int, verificationID uuid.UUID) int
+		ResetPassword              func(childComplexity int, verificationID uuid.UUID, code string, newPassword string) int
+		StartContactChange         func(childComplexity int, kind string, contact string, currentPassword string) int
+		StartFactorEnrollment      func(childComplexity int, currentPassword string, method string) int
+		StartPasswordChange        func(childComplexity int, currentPassword string) int
+		StartPhoneVerification     func(childComplexity int, phone string) int
+		UpdateTrip                 func(childComplexity int, id uuid.UUID, input UpdateTripInput) int
+		UpdateUserProfile          func(childComplexity int, input UpdateUserProfileInput) int
+		VerifyContact              func(childComplexity int, input VerifyContactInput) int
+		VerifyContactChangeCurrent func(childComplexity int, kind string, contact string, challengeID uuid.UUID, code string) int
+		VerifyCurrentFactor        func(childComplexity int, challengeID uuid.UUID, method string, code string) int
+		VerifyPasswordChangeFactor func(childComplexity int, input VerifyTwoFactorInput) int
+		VerifyPhone                func(childComplexity int, verificationID uuid.UUID, code string) int
+		VerifyTwoFactor            func(childComplexity int, input VerifyTwoFactorInput) int
 	}
 
 	OperationResult struct {
@@ -167,6 +224,19 @@ type ComplexityRoot struct {
 		Limit       func(childComplexity int) int
 		Offset      func(childComplexity int) int
 		Total       func(childComplexity int) int
+	}
+
+	PasswordChangeContinuation struct {
+		ChallengeID         func(childComplexity int) int
+		ExpiresAt           func(childComplexity int) int
+		PasswordChangeProof func(childComplexity int) int
+		RequiresTwoFactor   func(childComplexity int) int
+		SecondFactorMethod  func(childComplexity int) int
+	}
+
+	PasswordForgotPayload struct {
+		Message        func(childComplexity int) int
+		VerificationID func(childComplexity int) int
 	}
 
 	Place struct {
@@ -198,6 +268,7 @@ type ComplexityRoot struct {
 		Countries                func(childComplexity int, search *string, pagination *PaginationInput) int
 		Country                  func(childComplexity int, id uuid.UUID) int
 		DistrictsByCity          func(childComplexity int, cityID uuid.UUID, pagination *PaginationInput) int
+		FactorStatus             func(childComplexity int) int
 		Favourites               func(childComplexity int, pagination *PaginationInput) int
 		File                     func(childComplexity int, id uuid.UUID) int
 		HolidaysByDate           func(childComplexity int, date time.Time) int
@@ -213,6 +284,18 @@ type ComplexityRoot struct {
 		ReviewsByPlace           func(childComplexity int, placeID uuid.UUID, onlyApproved *bool, pagination *PaginationInput) int
 		TransportsByCity         func(childComplexity int, cityID uuid.UUID, pagination *PaginationInput) int
 		Trip                     func(childComplexity int, id uuid.UUID) int
+	}
+
+	RegistrationPayload struct {
+		DeliveryStatus func(childComplexity int) int
+		Email          func(childComplexity int) int
+		EmailVerified  func(childComplexity int) int
+		ExpiresAt      func(childComplexity int) int
+		ID             func(childComplexity int) int
+		Message        func(childComplexity int) int
+		ResendAfter    func(childComplexity int) int
+		Username       func(childComplexity int) int
+		VerificationID func(childComplexity int) int
 	}
 
 	Report struct {
@@ -314,13 +397,23 @@ type ComplexityRoot struct {
 		BirthDate          func(childComplexity int) int
 		CountryOfResidence func(childComplexity int) int
 		Email              func(childComplexity int) int
+		EmailVerified      func(childComplexity int) int
 		FavoriteCategories func(childComplexity int) int
 		ID                 func(childComplexity int) int
 		IsBlocked          func(childComplexity int) int
 		Phone              func(childComplexity int) int
+		PhoneVerified      func(childComplexity int) int
 		RegisteredAt       func(childComplexity int) int
 		Role               func(childComplexity int) int
+		TwoFactorEnabled   func(childComplexity int) int
 		Username           func(childComplexity int) int
+	}
+
+	VerificationIssuePayload struct {
+		DeliveryStatus func(childComplexity int) int
+		ExpiresAt      func(childComplexity int) int
+		ResendAfter    func(childComplexity int) int
+		VerificationID func(childComplexity int) int
 	}
 }
 
@@ -329,12 +422,26 @@ type ComplexityRoot struct {
 // region    ************************** generated!.gotpl **************************
 
 type MutationResolver interface {
-	RegisterUser(ctx context.Context, input RegisterUserInput) (*User, error)
+	RegisterUser(ctx context.Context, input RegisterUserInput) (*RegistrationPayload, error)
 	VerifyContact(ctx context.Context, input VerifyContactInput) (*OperationResult, error)
+	ResendVerification(ctx context.Context, verificationID uuid.UUID) (*VerificationIssuePayload, error)
+	ForgotPassword(ctx context.Context, email string) (*PasswordForgotPayload, error)
+	ResetPassword(ctx context.Context, verificationID uuid.UUID, code string, newPassword string) (*OperationResult, error)
 	Login(ctx context.Context, input LoginInput) (*LoginPayload, error)
 	Logout(ctx context.Context) (*OperationResult, error)
 	EnableTwoFactor(ctx context.Context, input EnableTwoFactorInput) (*TwoFactorSetup, error)
+	StartPasswordChange(ctx context.Context, currentPassword string) (*PasswordChangeContinuation, error)
+	VerifyPasswordChangeFactor(ctx context.Context, input VerifyTwoFactorInput) (*PasswordChangeContinuation, error)
+	CompletePasswordChange(ctx context.Context, passwordChangeProof string, newPassword string) (*OperationResult, error)
 	VerifyTwoFactor(ctx context.Context, input VerifyTwoFactorInput) (*AuthToken, error)
+	StartFactorEnrollment(ctx context.Context, currentPassword string, method string) (*FactorEnrollmentPayload, error)
+	VerifyCurrentFactor(ctx context.Context, challengeID uuid.UUID, method string, code string) (*FactorManagementResult, error)
+	CompleteFactorEnrollment(ctx context.Context, challengeID uuid.UUID, code string) (*FactorEnrollmentResult, error)
+	StartContactChange(ctx context.Context, kind string, contact string, currentPassword string) (*ContactChangeStartPayload, error)
+	VerifyContactChangeCurrent(ctx context.Context, kind string, contact string, challengeID uuid.UUID, code string) (*VerificationIssuePayload, error)
+	CompleteContactChange(ctx context.Context, verificationID uuid.UUID, code string) (*OperationResult, error)
+	StartPhoneVerification(ctx context.Context, phone string) (*VerificationIssuePayload, error)
+	VerifyPhone(ctx context.Context, verificationID uuid.UUID, code string) (*OperationResult, error)
 	UpdateUserProfile(ctx context.Context, input UpdateUserProfileInput) (*User, error)
 	ModerateUser(ctx context.Context, input ModerateUserInput) (*User, error)
 	ModerateReview(ctx context.Context, input ModerateReviewInput) (*Review, error)
@@ -351,6 +458,7 @@ type MutationResolver interface {
 }
 type QueryResolver interface {
 	Me(ctx context.Context) (*User, error)
+	FactorStatus(ctx context.Context) (*FactorStatus, error)
 	Countries(ctx context.Context, search *string, pagination *PaginationInput) ([]*Country, error)
 	Country(ctx context.Context, id uuid.UUID) (*CountryDetails, error)
 	CitiesByCountry(ctx context.Context, countryID uuid.UUID, pagination *PaginationInput) ([]*City, error)
@@ -394,6 +502,36 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	_ = ec
 	switch typeName + "." + field {
 
+	case "AuthToken.accessExpiresAt":
+		if e.ComplexityRoot.AuthToken.AccessExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuthToken.AccessExpiresAt(childComplexity), true
+	case "AuthToken.expiresAt":
+		if e.ComplexityRoot.AuthToken.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuthToken.ExpiresAt(childComplexity), true
+	case "AuthToken.passwordChangeProof":
+		if e.ComplexityRoot.AuthToken.PasswordChangeProof == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuthToken.PasswordChangeProof(childComplexity), true
+	case "AuthToken.requiresPasswordChange":
+		if e.ComplexityRoot.AuthToken.RequiresPasswordChange == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuthToken.RequiresPasswordChange(childComplexity), true
+	case "AuthToken.sessionExpiresAt":
+		if e.ComplexityRoot.AuthToken.SessionExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuthToken.SessionExpiresAt(childComplexity), true
 	case "AuthToken.token":
 		if e.ComplexityRoot.AuthToken.Token == nil {
 			break
@@ -516,6 +654,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.CityDetails.TravelTips(childComplexity), true
+
+	case "ContactChangeStartPayload.challengeId":
+		if e.ComplexityRoot.ContactChangeStartPayload.ChallengeID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContactChangeStartPayload.ChallengeID(childComplexity), true
+	case "ContactChangeStartPayload.currentFactorMethod":
+		if e.ComplexityRoot.ContactChangeStartPayload.CurrentFactorMethod == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContactChangeStartPayload.CurrentFactorMethod(childComplexity), true
+	case "ContactChangeStartPayload.expiresAt":
+		if e.ComplexityRoot.ContactChangeStartPayload.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContactChangeStartPayload.ExpiresAt(childComplexity), true
+	case "ContactChangeStartPayload.requiresCurrentFactor":
+		if e.ComplexityRoot.ContactChangeStartPayload.RequiresCurrentFactor == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContactChangeStartPayload.RequiresCurrentFactor(childComplexity), true
+	case "ContactChangeStartPayload.verification":
+		if e.ComplexityRoot.ContactChangeStartPayload.Verification == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContactChangeStartPayload.Verification(childComplexity), true
 
 	case "Coordinates.lat":
 		if e.ComplexityRoot.Coordinates.Lat == nil {
@@ -744,6 +913,82 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Error.Message(childComplexity), true
 
+	case "FactorEnrollmentPayload.challengeId":
+		if e.ComplexityRoot.FactorEnrollmentPayload.ChallengeID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorEnrollmentPayload.ChallengeID(childComplexity), true
+	case "FactorEnrollmentPayload.currentFactorMethod":
+		if e.ComplexityRoot.FactorEnrollmentPayload.CurrentFactorMethod == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorEnrollmentPayload.CurrentFactorMethod(childComplexity), true
+	case "FactorEnrollmentPayload.expiresAt":
+		if e.ComplexityRoot.FactorEnrollmentPayload.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorEnrollmentPayload.ExpiresAt(childComplexity), true
+	case "FactorEnrollmentPayload.method":
+		if e.ComplexityRoot.FactorEnrollmentPayload.Method == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorEnrollmentPayload.Method(childComplexity), true
+	case "FactorEnrollmentPayload.setupUri":
+		if e.ComplexityRoot.FactorEnrollmentPayload.SetupURI == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorEnrollmentPayload.SetupURI(childComplexity), true
+
+	case "FactorEnrollmentResult.backupCodes":
+		if e.ComplexityRoot.FactorEnrollmentResult.BackupCodes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorEnrollmentResult.BackupCodes(childComplexity), true
+
+	case "FactorManagementResult.backupCodes":
+		if e.ComplexityRoot.FactorManagementResult.BackupCodes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorManagementResult.BackupCodes(childComplexity), true
+	case "FactorManagementResult.completed":
+		if e.ComplexityRoot.FactorManagementResult.Completed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorManagementResult.Completed(childComplexity), true
+	case "FactorManagementResult.enrollment":
+		if e.ComplexityRoot.FactorManagementResult.Enrollment == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorManagementResult.Enrollment(childComplexity), true
+
+	case "FactorStatus.method":
+		if e.ComplexityRoot.FactorStatus.Method == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorStatus.Method(childComplexity), true
+	case "FactorStatus.phoneVerified":
+		if e.ComplexityRoot.FactorStatus.PhoneVerified == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorStatus.PhoneVerified(childComplexity), true
+	case "FactorStatus.totpRequired":
+		if e.ComplexityRoot.FactorStatus.TotpRequired == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FactorStatus.TotpRequired(childComplexity), true
+
 	case "Holiday.date":
 		if e.ComplexityRoot.Holiday.Date == nil {
 			break
@@ -775,18 +1020,54 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Holiday.Name(childComplexity), true
 
+	case "LoginPayload.accessExpiresAt":
+		if e.ComplexityRoot.LoginPayload.AccessExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginPayload.AccessExpiresAt(childComplexity), true
 	case "LoginPayload.challengeId":
 		if e.ComplexityRoot.LoginPayload.ChallengeID == nil {
 			break
 		}
 
 		return e.ComplexityRoot.LoginPayload.ChallengeID(childComplexity), true
+	case "LoginPayload.expiresAt":
+		if e.ComplexityRoot.LoginPayload.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginPayload.ExpiresAt(childComplexity), true
+	case "LoginPayload.passwordChangeProof":
+		if e.ComplexityRoot.LoginPayload.PasswordChangeProof == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginPayload.PasswordChangeProof(childComplexity), true
+	case "LoginPayload.requiresPasswordChange":
+		if e.ComplexityRoot.LoginPayload.RequiresPasswordChange == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginPayload.RequiresPasswordChange(childComplexity), true
 	case "LoginPayload.requiresTwoFactor":
 		if e.ComplexityRoot.LoginPayload.RequiresTwoFactor == nil {
 			break
 		}
 
 		return e.ComplexityRoot.LoginPayload.RequiresTwoFactor(childComplexity), true
+	case "LoginPayload.secondFactorMethod":
+		if e.ComplexityRoot.LoginPayload.SecondFactorMethod == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginPayload.SecondFactorMethod(childComplexity), true
+	case "LoginPayload.sessionExpiresAt":
+		if e.ComplexityRoot.LoginPayload.SessionExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginPayload.SessionExpiresAt(childComplexity), true
 	case "LoginPayload.token":
 		if e.ComplexityRoot.LoginPayload.Token == nil {
 			break
@@ -822,6 +1103,39 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AddPlaceToTrip(childComplexity, args["tripId"].(uuid.UUID), args["input"].(AddPlaceToTripInput)), true
+	case "Mutation.completeContactChange":
+		if e.ComplexityRoot.Mutation.CompleteContactChange == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_completeContactChange_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CompleteContactChange(childComplexity, args["verificationId"].(uuid.UUID), args["code"].(string)), true
+	case "Mutation.completeFactorEnrollment":
+		if e.ComplexityRoot.Mutation.CompleteFactorEnrollment == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_completeFactorEnrollment_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CompleteFactorEnrollment(childComplexity, args["challengeId"].(uuid.UUID), args["code"].(string)), true
+	case "Mutation.completePasswordChange":
+		if e.ComplexityRoot.Mutation.CompletePasswordChange == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_completePasswordChange_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CompletePasswordChange(childComplexity, args["passwordChangeProof"].(string), args["newPassword"].(string)), true
 	case "Mutation.createReview":
 		if e.ComplexityRoot.Mutation.CreateReview == nil {
 			break
@@ -877,6 +1191,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.EnableTwoFactor(childComplexity, args["input"].(EnableTwoFactorInput)), true
+	case "Mutation.forgotPassword":
+		if e.ComplexityRoot.Mutation.ForgotPassword == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_forgotPassword_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ForgotPassword(childComplexity, args["email"].(string)), true
 	case "Mutation.generateReport":
 		if e.ComplexityRoot.Mutation.GenerateReport == nil {
 			break
@@ -960,6 +1285,72 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RemovePlaceFromTrip(childComplexity, args["tripId"].(uuid.UUID), args["placeId"].(uuid.UUID)), true
+	case "Mutation.resendVerification":
+		if e.ComplexityRoot.Mutation.ResendVerification == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_resendVerification_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ResendVerification(childComplexity, args["verificationId"].(uuid.UUID)), true
+	case "Mutation.resetPassword":
+		if e.ComplexityRoot.Mutation.ResetPassword == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_resetPassword_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ResetPassword(childComplexity, args["verificationId"].(uuid.UUID), args["code"].(string), args["newPassword"].(string)), true
+	case "Mutation.startContactChange":
+		if e.ComplexityRoot.Mutation.StartContactChange == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_startContactChange_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.StartContactChange(childComplexity, args["kind"].(string), args["contact"].(string), args["currentPassword"].(string)), true
+	case "Mutation.startFactorEnrollment":
+		if e.ComplexityRoot.Mutation.StartFactorEnrollment == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_startFactorEnrollment_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.StartFactorEnrollment(childComplexity, args["currentPassword"].(string), args["method"].(string)), true
+	case "Mutation.startPasswordChange":
+		if e.ComplexityRoot.Mutation.StartPasswordChange == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_startPasswordChange_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.StartPasswordChange(childComplexity, args["currentPassword"].(string)), true
+	case "Mutation.startPhoneVerification":
+		if e.ComplexityRoot.Mutation.StartPhoneVerification == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_startPhoneVerification_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.StartPhoneVerification(childComplexity, args["phone"].(string)), true
 	case "Mutation.updateTrip":
 		if e.ComplexityRoot.Mutation.UpdateTrip == nil {
 			break
@@ -993,6 +1384,50 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.VerifyContact(childComplexity, args["input"].(VerifyContactInput)), true
+	case "Mutation.verifyContactChangeCurrent":
+		if e.ComplexityRoot.Mutation.VerifyContactChangeCurrent == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_verifyContactChangeCurrent_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.VerifyContactChangeCurrent(childComplexity, args["kind"].(string), args["contact"].(string), args["challengeId"].(uuid.UUID), args["code"].(string)), true
+	case "Mutation.verifyCurrentFactor":
+		if e.ComplexityRoot.Mutation.VerifyCurrentFactor == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_verifyCurrentFactor_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.VerifyCurrentFactor(childComplexity, args["challengeId"].(uuid.UUID), args["method"].(string), args["code"].(string)), true
+	case "Mutation.verifyPasswordChangeFactor":
+		if e.ComplexityRoot.Mutation.VerifyPasswordChangeFactor == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_verifyPasswordChangeFactor_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.VerifyPasswordChangeFactor(childComplexity, args["input"].(VerifyTwoFactorInput)), true
+	case "Mutation.verifyPhone":
+		if e.ComplexityRoot.Mutation.VerifyPhone == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_verifyPhone_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.VerifyPhone(childComplexity, args["verificationId"].(uuid.UUID), args["code"].(string)), true
 	case "Mutation.verifyTwoFactor":
 		if e.ComplexityRoot.Mutation.VerifyTwoFactor == nil {
 			break
@@ -1042,6 +1477,50 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PageInfo.Total(childComplexity), true
+
+	case "PasswordChangeContinuation.challengeId":
+		if e.ComplexityRoot.PasswordChangeContinuation.ChallengeID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PasswordChangeContinuation.ChallengeID(childComplexity), true
+	case "PasswordChangeContinuation.expiresAt":
+		if e.ComplexityRoot.PasswordChangeContinuation.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PasswordChangeContinuation.ExpiresAt(childComplexity), true
+	case "PasswordChangeContinuation.passwordChangeProof":
+		if e.ComplexityRoot.PasswordChangeContinuation.PasswordChangeProof == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PasswordChangeContinuation.PasswordChangeProof(childComplexity), true
+	case "PasswordChangeContinuation.requiresTwoFactor":
+		if e.ComplexityRoot.PasswordChangeContinuation.RequiresTwoFactor == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PasswordChangeContinuation.RequiresTwoFactor(childComplexity), true
+	case "PasswordChangeContinuation.secondFactorMethod":
+		if e.ComplexityRoot.PasswordChangeContinuation.SecondFactorMethod == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PasswordChangeContinuation.SecondFactorMethod(childComplexity), true
+
+	case "PasswordForgotPayload.message":
+		if e.ComplexityRoot.PasswordForgotPayload.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PasswordForgotPayload.Message(childComplexity), true
+	case "PasswordForgotPayload.verificationId":
+		if e.ComplexityRoot.PasswordForgotPayload.VerificationID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PasswordForgotPayload.VerificationID(childComplexity), true
 
 	case "Place.address":
 		if e.ComplexityRoot.Place.Address == nil {
@@ -1229,6 +1708,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.DistrictsByCity(childComplexity, args["cityId"].(uuid.UUID), args["pagination"].(*PaginationInput)), true
+	case "Query.factorStatus":
+		if e.ComplexityRoot.Query.FactorStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.FactorStatus(childComplexity), true
 	case "Query.favourites":
 		if e.ComplexityRoot.Query.Favourites == nil {
 			break
@@ -1385,6 +1870,61 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Trip(childComplexity, args["id"].(uuid.UUID)), true
+
+	case "RegistrationPayload.deliveryStatus":
+		if e.ComplexityRoot.RegistrationPayload.DeliveryStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.DeliveryStatus(childComplexity), true
+	case "RegistrationPayload.email":
+		if e.ComplexityRoot.RegistrationPayload.Email == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.Email(childComplexity), true
+	case "RegistrationPayload.emailVerified":
+		if e.ComplexityRoot.RegistrationPayload.EmailVerified == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.EmailVerified(childComplexity), true
+	case "RegistrationPayload.expiresAt":
+		if e.ComplexityRoot.RegistrationPayload.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.ExpiresAt(childComplexity), true
+	case "RegistrationPayload.id":
+		if e.ComplexityRoot.RegistrationPayload.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.ID(childComplexity), true
+	case "RegistrationPayload.message":
+		if e.ComplexityRoot.RegistrationPayload.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.Message(childComplexity), true
+	case "RegistrationPayload.resendAfter":
+		if e.ComplexityRoot.RegistrationPayload.ResendAfter == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.ResendAfter(childComplexity), true
+	case "RegistrationPayload.username":
+		if e.ComplexityRoot.RegistrationPayload.Username == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.Username(childComplexity), true
+	case "RegistrationPayload.verificationId":
+		if e.ComplexityRoot.RegistrationPayload.VerificationID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationPayload.VerificationID(childComplexity), true
 
 	case "Report.completedAt":
 		if e.ComplexityRoot.Report.CompletedAt == nil {
@@ -1809,6 +2349,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Email(childComplexity), true
+	case "User.emailVerified":
+		if e.ComplexityRoot.User.EmailVerified == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.EmailVerified(childComplexity), true
 	case "User.favoriteCategories":
 		if e.ComplexityRoot.User.FavoriteCategories == nil {
 			break
@@ -1833,6 +2379,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Phone(childComplexity), true
+	case "User.phoneVerified":
+		if e.ComplexityRoot.User.PhoneVerified == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.PhoneVerified(childComplexity), true
 	case "User.registeredAt":
 		if e.ComplexityRoot.User.RegisteredAt == nil {
 			break
@@ -1845,12 +2397,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Role(childComplexity), true
+	case "User.twoFactorEnabled":
+		if e.ComplexityRoot.User.TwoFactorEnabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.TwoFactorEnabled(childComplexity), true
 	case "User.username":
 		if e.ComplexityRoot.User.Username == nil {
 			break
 		}
 
 		return e.ComplexityRoot.User.Username(childComplexity), true
+
+	case "VerificationIssuePayload.deliveryStatus":
+		if e.ComplexityRoot.VerificationIssuePayload.DeliveryStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.VerificationIssuePayload.DeliveryStatus(childComplexity), true
+	case "VerificationIssuePayload.expiresAt":
+		if e.ComplexityRoot.VerificationIssuePayload.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.VerificationIssuePayload.ExpiresAt(childComplexity), true
+	case "VerificationIssuePayload.resendAfter":
+		if e.ComplexityRoot.VerificationIssuePayload.ResendAfter == nil {
+			break
+		}
+
+		return e.ComplexityRoot.VerificationIssuePayload.ResendAfter(childComplexity), true
+	case "VerificationIssuePayload.verificationId":
+		if e.ComplexityRoot.VerificationIssuePayload.VerificationID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.VerificationIssuePayload.VerificationID(childComplexity), true
 
 	}
 	return 0, false
@@ -1966,12 +2549,12 @@ func newExecutionContext(
 }
 
 var sources = []*ast.Source{
-	{Name: "../../../../api/schema.graphql", Input: `# ============================================================
+	{Name: "../../../../api/graphql/schema.graphql", Input: `# ============================================================
 # GeoGuide GraphQL API
 # ============================================================
 # Эндпоинт:      POST https://localhost:8080/api/v2/graphql
-# Playground:    GET  https://localhost:8080/api/v2/graphql
-# Subscriptions: WS   wss://localhost:8080/api/v2/graphql
+# Playground:    GET  /api/v2/playground
+# Subscriptions: не подключены к HTTP-транспорту в F01
 # Авторизация:   Authorization: Bearer <JWT>
 # ============================================================
 
@@ -2055,13 +2638,23 @@ type User {
   favoriteCategories: [String!]!
   isBlocked: Boolean!
   role: UserRole!
+  emailVerified: Boolean
+  phoneVerified: Boolean
+  twoFactorEnabled: Boolean
 }
 
 type LoginPayload {
+  requiresPasswordChange: Boolean
+  passwordChangeProof: String
+  expiresAt: DateTime
   user: User
   token: String
   requiresTwoFactor: Boolean!
   challengeId: String
+  # The server-selected method: email, sms or totp.
+  secondFactorMethod: String
+  accessExpiresAt: DateTime
+  sessionExpiresAt: DateTime
 }
 
 type TwoFactorSetup {
@@ -2070,8 +2663,80 @@ type TwoFactorSetup {
 }
 
 type AuthToken {
-  token: String!
+  token: String
+  accessExpiresAt: DateTime
+  sessionExpiresAt: DateTime
+  requiresPasswordChange: Boolean
+  passwordChangeProof: String
+  expiresAt: DateTime
 }
+
+type FactorEnrollmentPayload {
+  challengeId: UUID!
+  # The requested method: none, email, sms, totp or backup_codes (management only).
+  method: String!
+  expiresAt: DateTime!
+  setupUri: String
+  currentFactorMethod: String
+}
+
+type FactorStatus {
+  method: String!
+  totpRequired: Boolean!
+  phoneVerified: Boolean!
+}
+
+type FactorManagementResult {
+  completed: Boolean!
+  backupCodes: [String!]
+  enrollment: FactorEnrollmentPayload
+}
+
+type FactorEnrollmentResult {
+  backupCodes: [String!]!
+}
+
+type PasswordChangeContinuation {
+  requiresTwoFactor: Boolean!
+  challengeId: String
+  # The server-selected method: email, sms or totp.
+  secondFactorMethod: String
+  passwordChangeProof: String
+  expiresAt: DateTime
+}
+
+type RegistrationPayload {
+  id: UUID!
+  username: String!
+  email: Email!
+  message: String!
+  verificationId: UUID!
+  expiresAt: DateTime!
+  resendAfter: DateTime!
+  emailVerified: Boolean!
+  deliveryStatus: String!
+}
+
+type VerificationIssuePayload {
+  verificationId: UUID!
+  expiresAt: DateTime!
+  resendAfter: DateTime!
+  deliveryStatus: String!
+}
+
+type ContactChangeStartPayload {
+  requiresCurrentFactor: Boolean!
+  challengeId: UUID
+  currentFactorMethod: String
+  expiresAt: DateTime
+  verification: VerificationIssuePayload
+}
+
+type PasswordForgotPayload {
+  verificationId: UUID!
+  message: String!
+}
+
 
 type Country {
   id: UUID!
@@ -2257,25 +2922,21 @@ type Report {
 input RegisterUserInput {
   username: String!
   email: Email!
-  password: String!
-  phone: String
-  birthDate: Date
-  countryOfResidence: String
 }
 
 input VerifyContactInput {
-  userId: UUID!
-  contact: String!
+  verificationId: UUID!
   code: String!
+  newPassword: String!
 }
 
 input LoginInput {
-  username: String!
+  identifier: String
+  username: String
   password: String!
 }
 
 input EnableTwoFactorInput {
-  userId: UUID!
   secret: String!
   code: String!
 }
@@ -2354,6 +3015,7 @@ input PaginationInput {
 
 type Query {
   me: User!
+  factorStatus: FactorStatus!
 
   countries(search: String, pagination: PaginationInput): [Country!]!
   country(id: UUID!): CountryDetails
@@ -2398,13 +3060,27 @@ type Query {
 }
 
 type Mutation {
-  registerUser(input: RegisterUserInput!): User!
+  registerUser(input: RegisterUserInput!): RegistrationPayload!
   verifyContact(input: VerifyContactInput!): OperationResult!
+  resendVerification(verificationId: UUID!): VerificationIssuePayload!
+  forgotPassword(email: Email!): PasswordForgotPayload!
+  resetPassword(verificationId: UUID!, code: String!, newPassword: String!): OperationResult!
   login(input: LoginInput!): LoginPayload!
   logout: OperationResult!
-  enableTwoFactor(input: EnableTwoFactorInput!): TwoFactorSetup!
+  enableTwoFactor(input: EnableTwoFactorInput!): TwoFactorSetup! @deprecated(reason: "Legacy client-selected secret enrollment is disabled")
+  startPasswordChange(currentPassword: String!): PasswordChangeContinuation!
+  verifyPasswordChangeFactor(input: VerifyTwoFactorInput!): PasswordChangeContinuation!
+  completePasswordChange(passwordChangeProof: String!, newPassword: String!): OperationResult!
   verifyTwoFactor(input: VerifyTwoFactorInput!): AuthToken!
 
+  startFactorEnrollment(currentPassword: String!, method: String!): FactorEnrollmentPayload!
+  verifyCurrentFactor(challengeId: UUID!, method: String!, code: String!): FactorManagementResult!
+  completeFactorEnrollment(challengeId: UUID!, code: String!): FactorEnrollmentResult!
+  startContactChange(kind: String!, contact: String!, currentPassword: String!): ContactChangeStartPayload!
+  verifyContactChangeCurrent(kind: String!, contact: String!, challengeId: UUID!, code: String!): VerificationIssuePayload!
+  completeContactChange(verificationId: UUID!, code: String!): OperationResult!
+  startPhoneVerification(phone: String!): VerificationIssuePayload! @deprecated(reason: "Use startContactChange")
+  verifyPhone(verificationId: UUID!, code: String!): OperationResult! @deprecated(reason: "Use completeContactChange")
   updateUserProfile(input: UpdateUserProfileInput!): User!
 
   moderateUser(input: ModerateUserInput!): User!
@@ -2439,6 +3115,16 @@ func (ec *executionContext) childFields_AuthToken(ctx context.Context, field gra
 	switch field.Name {
 	case "token":
 		return ec.fieldContext_AuthToken_token(ctx, field)
+	case "accessExpiresAt":
+		return ec.fieldContext_AuthToken_accessExpiresAt(ctx, field)
+	case "sessionExpiresAt":
+		return ec.fieldContext_AuthToken_sessionExpiresAt(ctx, field)
+	case "requiresPasswordChange":
+		return ec.fieldContext_AuthToken_requiresPasswordChange(ctx, field)
+	case "passwordChangeProof":
+		return ec.fieldContext_AuthToken_passwordChangeProof(ctx, field)
+	case "expiresAt":
+		return ec.fieldContext_AuthToken_expiresAt(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AuthToken", field.Name)
 }
@@ -2491,6 +3177,22 @@ func (ec *executionContext) childFields_CityDetails(ctx context.Context, field g
 		return ec.fieldContext_CityDetails_imageUrl(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type CityDetails", field.Name)
+}
+
+func (ec *executionContext) childFields_ContactChangeStartPayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "requiresCurrentFactor":
+		return ec.fieldContext_ContactChangeStartPayload_requiresCurrentFactor(ctx, field)
+	case "challengeId":
+		return ec.fieldContext_ContactChangeStartPayload_challengeId(ctx, field)
+	case "currentFactorMethod":
+		return ec.fieldContext_ContactChangeStartPayload_currentFactorMethod(ctx, field)
+	case "expiresAt":
+		return ec.fieldContext_ContactChangeStartPayload_expiresAt(ctx, field)
+	case "verification":
+		return ec.fieldContext_ContactChangeStartPayload_verification(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ContactChangeStartPayload", field.Name)
 }
 
 func (ec *executionContext) childFields_Coordinates(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -2597,6 +3299,54 @@ func (ec *executionContext) childFields_Error(ctx context.Context, field graphql
 	return nil, fmt.Errorf("no field named %q was found under type Error", field.Name)
 }
 
+func (ec *executionContext) childFields_FactorEnrollmentPayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "challengeId":
+		return ec.fieldContext_FactorEnrollmentPayload_challengeId(ctx, field)
+	case "method":
+		return ec.fieldContext_FactorEnrollmentPayload_method(ctx, field)
+	case "expiresAt":
+		return ec.fieldContext_FactorEnrollmentPayload_expiresAt(ctx, field)
+	case "setupUri":
+		return ec.fieldContext_FactorEnrollmentPayload_setupUri(ctx, field)
+	case "currentFactorMethod":
+		return ec.fieldContext_FactorEnrollmentPayload_currentFactorMethod(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FactorEnrollmentPayload", field.Name)
+}
+
+func (ec *executionContext) childFields_FactorEnrollmentResult(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "backupCodes":
+		return ec.fieldContext_FactorEnrollmentResult_backupCodes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FactorEnrollmentResult", field.Name)
+}
+
+func (ec *executionContext) childFields_FactorManagementResult(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "completed":
+		return ec.fieldContext_FactorManagementResult_completed(ctx, field)
+	case "backupCodes":
+		return ec.fieldContext_FactorManagementResult_backupCodes(ctx, field)
+	case "enrollment":
+		return ec.fieldContext_FactorManagementResult_enrollment(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FactorManagementResult", field.Name)
+}
+
+func (ec *executionContext) childFields_FactorStatus(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "method":
+		return ec.fieldContext_FactorStatus_method(ctx, field)
+	case "totpRequired":
+		return ec.fieldContext_FactorStatus_totpRequired(ctx, field)
+	case "phoneVerified":
+		return ec.fieldContext_FactorStatus_phoneVerified(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FactorStatus", field.Name)
+}
+
 func (ec *executionContext) childFields_Holiday(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -2615,6 +3365,12 @@ func (ec *executionContext) childFields_Holiday(ctx context.Context, field graph
 
 func (ec *executionContext) childFields_LoginPayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
+	case "requiresPasswordChange":
+		return ec.fieldContext_LoginPayload_requiresPasswordChange(ctx, field)
+	case "passwordChangeProof":
+		return ec.fieldContext_LoginPayload_passwordChangeProof(ctx, field)
+	case "expiresAt":
+		return ec.fieldContext_LoginPayload_expiresAt(ctx, field)
 	case "user":
 		return ec.fieldContext_LoginPayload_user(ctx, field)
 	case "token":
@@ -2623,6 +3379,12 @@ func (ec *executionContext) childFields_LoginPayload(ctx context.Context, field 
 		return ec.fieldContext_LoginPayload_requiresTwoFactor(ctx, field)
 	case "challengeId":
 		return ec.fieldContext_LoginPayload_challengeId(ctx, field)
+	case "secondFactorMethod":
+		return ec.fieldContext_LoginPayload_secondFactorMethod(ctx, field)
+	case "accessExpiresAt":
+		return ec.fieldContext_LoginPayload_accessExpiresAt(ctx, field)
+	case "sessionExpiresAt":
+		return ec.fieldContext_LoginPayload_sessionExpiresAt(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type LoginPayload", field.Name)
 }
@@ -2635,6 +3397,32 @@ func (ec *executionContext) childFields_OperationResult(ctx context.Context, fie
 		return ec.fieldContext_OperationResult_error(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type OperationResult", field.Name)
+}
+
+func (ec *executionContext) childFields_PasswordChangeContinuation(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "requiresTwoFactor":
+		return ec.fieldContext_PasswordChangeContinuation_requiresTwoFactor(ctx, field)
+	case "challengeId":
+		return ec.fieldContext_PasswordChangeContinuation_challengeId(ctx, field)
+	case "secondFactorMethod":
+		return ec.fieldContext_PasswordChangeContinuation_secondFactorMethod(ctx, field)
+	case "passwordChangeProof":
+		return ec.fieldContext_PasswordChangeContinuation_passwordChangeProof(ctx, field)
+	case "expiresAt":
+		return ec.fieldContext_PasswordChangeContinuation_expiresAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PasswordChangeContinuation", field.Name)
+}
+
+func (ec *executionContext) childFields_PasswordForgotPayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "verificationId":
+		return ec.fieldContext_PasswordForgotPayload_verificationId(ctx, field)
+	case "message":
+		return ec.fieldContext_PasswordForgotPayload_message(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PasswordForgotPayload", field.Name)
 }
 
 func (ec *executionContext) childFields_Place(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -2679,6 +3467,30 @@ func (ec *executionContext) childFields_Place(ctx context.Context, field graphql
 		return ec.fieldContext_Place_reviews(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Place", field.Name)
+}
+
+func (ec *executionContext) childFields_RegistrationPayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_RegistrationPayload_id(ctx, field)
+	case "username":
+		return ec.fieldContext_RegistrationPayload_username(ctx, field)
+	case "email":
+		return ec.fieldContext_RegistrationPayload_email(ctx, field)
+	case "message":
+		return ec.fieldContext_RegistrationPayload_message(ctx, field)
+	case "verificationId":
+		return ec.fieldContext_RegistrationPayload_verificationId(ctx, field)
+	case "expiresAt":
+		return ec.fieldContext_RegistrationPayload_expiresAt(ctx, field)
+	case "resendAfter":
+		return ec.fieldContext_RegistrationPayload_resendAfter(ctx, field)
+	case "emailVerified":
+		return ec.fieldContext_RegistrationPayload_emailVerified(ctx, field)
+	case "deliveryStatus":
+		return ec.fieldContext_RegistrationPayload_deliveryStatus(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RegistrationPayload", field.Name)
 }
 
 func (ec *executionContext) childFields_Report(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -2885,8 +3697,28 @@ func (ec *executionContext) childFields_User(ctx context.Context, field graphql.
 		return ec.fieldContext_User_isBlocked(ctx, field)
 	case "role":
 		return ec.fieldContext_User_role(ctx, field)
+	case "emailVerified":
+		return ec.fieldContext_User_emailVerified(ctx, field)
+	case "phoneVerified":
+		return ec.fieldContext_User_phoneVerified(ctx, field)
+	case "twoFactorEnabled":
+		return ec.fieldContext_User_twoFactorEnabled(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type User", field.Name)
+}
+
+func (ec *executionContext) childFields_VerificationIssuePayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "verificationId":
+		return ec.fieldContext_VerificationIssuePayload_verificationId(ctx, field)
+	case "expiresAt":
+		return ec.fieldContext_VerificationIssuePayload_expiresAt(ctx, field)
+	case "resendAfter":
+		return ec.fieldContext_VerificationIssuePayload_resendAfter(ctx, field)
+	case "deliveryStatus":
+		return ec.fieldContext_VerificationIssuePayload_deliveryStatus(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type VerificationIssuePayload", field.Name)
 }
 
 func (ec *executionContext) childFields___Directive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -3041,6 +3873,72 @@ func (ec *executionContext) field_Mutation_addPlaceToTrip_args(ctx context.Conte
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_completeContactChange_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "verificationId",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["verificationId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_completeFactorEnrollment_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "challengeId",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["challengeId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_completePasswordChange_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "passwordChangeProof",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["passwordChangeProof"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "newPassword",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["newPassword"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_createReview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -3108,6 +4006,20 @@ func (ec *executionContext) field_Mutation_enableTwoFactor_args(ctx context.Cont
 		return nil, err
 	}
 	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_forgotPassword_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "email",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNEmail2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["email"] = arg0
 	return args, nil
 }
 
@@ -3217,6 +4129,130 @@ func (ec *executionContext) field_Mutation_removePlaceFromTrip_args(ctx context.
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_resendVerification_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "verificationId",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["verificationId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_resetPassword_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "verificationId",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["verificationId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "newPassword",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["newPassword"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_startContactChange_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "kind",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["kind"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "contact",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["contact"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["currentPassword"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_startFactorEnrollment_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["currentPassword"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "method",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["method"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_startPasswordChange_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["currentPassword"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_startPhoneVerification_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "phone",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["phone"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_updateTrip_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -3253,6 +4289,44 @@ func (ec *executionContext) field_Mutation_updateUserProfile_args(ctx context.Co
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_verifyContactChangeCurrent_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "kind",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["kind"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "contact",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["contact"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "challengeId",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["challengeId"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg3
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_verifyContact_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -3264,6 +4338,72 @@ func (ec *executionContext) field_Mutation_verifyContact_args(ctx context.Contex
 		return nil, err
 	}
 	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_verifyCurrentFactor_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "challengeId",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["challengeId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "method",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["method"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_verifyPasswordChangeFactor_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (VerifyTwoFactorInput, error) {
+			return ec.unmarshalNVerifyTwoFactorInput2githubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerifyTwoFactorInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_verifyPhone_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "verificationId",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["verificationId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg1
 	return args, nil
 }
 
@@ -3781,15 +4921,130 @@ func (ec *executionContext) _AuthToken_token(ctx context.Context, field graphql.
 			return obj.Token, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
 		},
 		true,
-		true,
+		false,
 	)
 }
 func (ec *executionContext) fieldContext_AuthToken_token(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AuthToken", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuthToken_accessExpiresAt(ctx context.Context, field graphql.CollectedField, obj *AuthToken) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuthToken_accessExpiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AccessExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuthToken_accessExpiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuthToken", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _AuthToken_sessionExpiresAt(ctx context.Context, field graphql.CollectedField, obj *AuthToken) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuthToken_sessionExpiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SessionExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuthToken_sessionExpiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuthToken", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _AuthToken_requiresPasswordChange(ctx context.Context, field graphql.CollectedField, obj *AuthToken) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuthToken_requiresPasswordChange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiresPasswordChange, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuthToken_requiresPasswordChange(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuthToken", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AuthToken_passwordChangeProof(ctx context.Context, field graphql.CollectedField, obj *AuthToken) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuthToken_passwordChangeProof(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PasswordChangeProof, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuthToken_passwordChangeProof(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuthToken", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuthToken_expiresAt(ctx context.Context, field graphql.CollectedField, obj *AuthToken) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuthToken_expiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuthToken_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuthToken", field, false, false, errors.New("field of type DateTime does not have child fields"))
 }
 
 func (ec *executionContext) _City_id(ctx context.Context, field graphql.CollectedField, obj *City) (ret graphql.Marshaler) {
@@ -4245,6 +5500,130 @@ func (ec *executionContext) _CityDetails_imageUrl(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_CityDetails_imageUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("CityDetails", field, false, false, errors.New("field of type URL does not have child fields"))
+}
+
+func (ec *executionContext) _ContactChangeStartPayload_requiresCurrentFactor(ctx context.Context, field graphql.CollectedField, obj *ContactChangeStartPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContactChangeStartPayload_requiresCurrentFactor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiresCurrentFactor, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ContactChangeStartPayload_requiresCurrentFactor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContactChangeStartPayload", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _ContactChangeStartPayload_challengeId(ctx context.Context, field graphql.CollectedField, obj *ContactChangeStartPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContactChangeStartPayload_challengeId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ChallengeID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *uuid.UUID) graphql.Marshaler {
+			return ec.marshalOUUID2ᚖgithubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ContactChangeStartPayload_challengeId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContactChangeStartPayload", field, false, false, errors.New("field of type UUID does not have child fields"))
+}
+
+func (ec *executionContext) _ContactChangeStartPayload_currentFactorMethod(ctx context.Context, field graphql.CollectedField, obj *ContactChangeStartPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContactChangeStartPayload_currentFactorMethod(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CurrentFactorMethod, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ContactChangeStartPayload_currentFactorMethod(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContactChangeStartPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ContactChangeStartPayload_expiresAt(ctx context.Context, field graphql.CollectedField, obj *ContactChangeStartPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContactChangeStartPayload_expiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ContactChangeStartPayload_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContactChangeStartPayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _ContactChangeStartPayload_verification(ctx context.Context, field graphql.CollectedField, obj *ContactChangeStartPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContactChangeStartPayload_verification(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Verification, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *VerificationIssuePayload) graphql.Marshaler {
+			return ec.marshalOVerificationIssuePayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerificationIssuePayload(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ContactChangeStartPayload_verification(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ContactChangeStartPayload",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_VerificationIssuePayload(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Coordinates_lat(ctx context.Context, field graphql.CollectedField, obj *Coordinates) (ret graphql.Marshaler) {
@@ -5116,6 +6495,291 @@ func (ec *executionContext) fieldContext_Error_field(_ context.Context, field gr
 	return graphql.NewScalarFieldContext("Error", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _FactorEnrollmentPayload_challengeId(ctx context.Context, field graphql.CollectedField, obj *FactorEnrollmentPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorEnrollmentPayload_challengeId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ChallengeID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorEnrollmentPayload_challengeId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorEnrollmentPayload", field, false, false, errors.New("field of type UUID does not have child fields"))
+}
+
+func (ec *executionContext) _FactorEnrollmentPayload_method(ctx context.Context, field graphql.CollectedField, obj *FactorEnrollmentPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorEnrollmentPayload_method(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Method, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorEnrollmentPayload_method(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorEnrollmentPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FactorEnrollmentPayload_expiresAt(ctx context.Context, field graphql.CollectedField, obj *FactorEnrollmentPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorEnrollmentPayload_expiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDateTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorEnrollmentPayload_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorEnrollmentPayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _FactorEnrollmentPayload_setupUri(ctx context.Context, field graphql.CollectedField, obj *FactorEnrollmentPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorEnrollmentPayload_setupUri(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SetupURI, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_FactorEnrollmentPayload_setupUri(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorEnrollmentPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FactorEnrollmentPayload_currentFactorMethod(ctx context.Context, field graphql.CollectedField, obj *FactorEnrollmentPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorEnrollmentPayload_currentFactorMethod(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CurrentFactorMethod, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_FactorEnrollmentPayload_currentFactorMethod(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorEnrollmentPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FactorEnrollmentResult_backupCodes(ctx context.Context, field graphql.CollectedField, obj *FactorEnrollmentResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorEnrollmentResult_backupCodes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BackupCodes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorEnrollmentResult_backupCodes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorEnrollmentResult", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FactorManagementResult_completed(ctx context.Context, field graphql.CollectedField, obj *FactorManagementResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorManagementResult_completed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Completed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorManagementResult_completed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorManagementResult", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _FactorManagementResult_backupCodes(ctx context.Context, field graphql.CollectedField, obj *FactorManagementResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorManagementResult_backupCodes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BackupCodes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalOString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_FactorManagementResult_backupCodes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorManagementResult", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FactorManagementResult_enrollment(ctx context.Context, field graphql.CollectedField, obj *FactorManagementResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorManagementResult_enrollment(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enrollment, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *FactorEnrollmentPayload) graphql.Marshaler {
+			return ec.marshalOFactorEnrollmentPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorEnrollmentPayload(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_FactorManagementResult_enrollment(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "FactorManagementResult",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FactorEnrollmentPayload(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _FactorStatus_method(ctx context.Context, field graphql.CollectedField, obj *FactorStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorStatus_method(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Method, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorStatus_method(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorStatus", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FactorStatus_totpRequired(ctx context.Context, field graphql.CollectedField, obj *FactorStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorStatus_totpRequired(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TotpRequired, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorStatus_totpRequired(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorStatus", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _FactorStatus_phoneVerified(ctx context.Context, field graphql.CollectedField, obj *FactorStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FactorStatus_phoneVerified(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PhoneVerified, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FactorStatus_phoneVerified(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FactorStatus", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
 func (ec *executionContext) _Holiday_id(ctx context.Context, field graphql.CollectedField, obj *Holiday) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5231,6 +6895,75 @@ func (ec *executionContext) fieldContext_Holiday_isNational(_ context.Context, f
 	return graphql.NewScalarFieldContext("Holiday", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
+func (ec *executionContext) _LoginPayload_requiresPasswordChange(ctx context.Context, field graphql.CollectedField, obj *LoginPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginPayload_requiresPasswordChange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiresPasswordChange, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_LoginPayload_requiresPasswordChange(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LoginPayload", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _LoginPayload_passwordChangeProof(ctx context.Context, field graphql.CollectedField, obj *LoginPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginPayload_passwordChangeProof(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PasswordChangeProof, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_LoginPayload_passwordChangeProof(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LoginPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _LoginPayload_expiresAt(ctx context.Context, field graphql.CollectedField, obj *LoginPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginPayload_expiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_LoginPayload_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LoginPayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
 func (ec *executionContext) _LoginPayload_user(ctx context.Context, field graphql.CollectedField, obj *LoginPayload) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5332,6 +7065,75 @@ func (ec *executionContext) fieldContext_LoginPayload_challengeId(_ context.Cont
 	return graphql.NewScalarFieldContext("LoginPayload", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _LoginPayload_secondFactorMethod(ctx context.Context, field graphql.CollectedField, obj *LoginPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginPayload_secondFactorMethod(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SecondFactorMethod, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_LoginPayload_secondFactorMethod(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LoginPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _LoginPayload_accessExpiresAt(ctx context.Context, field graphql.CollectedField, obj *LoginPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginPayload_accessExpiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AccessExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_LoginPayload_accessExpiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LoginPayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _LoginPayload_sessionExpiresAt(ctx context.Context, field graphql.CollectedField, obj *LoginPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginPayload_sessionExpiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SessionExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_LoginPayload_sessionExpiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LoginPayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
 func (ec *executionContext) _Mutation_registerUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5345,8 +7147,8 @@ func (ec *executionContext) _Mutation_registerUser(ctx context.Context, field gr
 			return ec.Resolvers.Mutation().RegisterUser(ctx, fc.Args["input"].(RegisterUserInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *User) graphql.Marshaler {
-			return ec.marshalNUser2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐUser(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v *RegistrationPayload) graphql.Marshaler {
+			return ec.marshalNRegistrationPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐRegistrationPayload(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5359,7 +7161,7 @@ func (ec *executionContext) fieldContext_Mutation_registerUser(ctx context.Conte
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_User(ctx, field)
+			return ec.childFields_RegistrationPayload(ctx, field)
 		},
 	}
 	defer func() {
@@ -5414,6 +7216,138 @@ func (ec *executionContext) fieldContext_Mutation_verifyContact(ctx context.Cont
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_verifyContact_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_resendVerification(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_resendVerification(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ResendVerification(ctx, fc.Args["verificationId"].(uuid.UUID))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *VerificationIssuePayload) graphql.Marshaler {
+			return ec.marshalNVerificationIssuePayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerificationIssuePayload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_resendVerification(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_VerificationIssuePayload(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_resendVerification_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_forgotPassword(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_forgotPassword(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ForgotPassword(ctx, fc.Args["email"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PasswordForgotPayload) graphql.Marshaler {
+			return ec.marshalNPasswordForgotPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐPasswordForgotPayload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_forgotPassword(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PasswordForgotPayload(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_forgotPassword_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_resetPassword(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_resetPassword(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ResetPassword(ctx, fc.Args["verificationId"].(uuid.UUID), fc.Args["code"].(string), fc.Args["newPassword"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *OperationResult) graphql.Marshaler {
+			return ec.marshalNOperationResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐOperationResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_resetPassword(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_OperationResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_resetPassword_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -5540,6 +7474,138 @@ func (ec *executionContext) fieldContext_Mutation_enableTwoFactor(ctx context.Co
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_startPasswordChange(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_startPasswordChange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().StartPasswordChange(ctx, fc.Args["currentPassword"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PasswordChangeContinuation) graphql.Marshaler {
+			return ec.marshalNPasswordChangeContinuation2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐPasswordChangeContinuation(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_startPasswordChange(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PasswordChangeContinuation(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_startPasswordChange_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_verifyPasswordChangeFactor(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_verifyPasswordChangeFactor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().VerifyPasswordChangeFactor(ctx, fc.Args["input"].(VerifyTwoFactorInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PasswordChangeContinuation) graphql.Marshaler {
+			return ec.marshalNPasswordChangeContinuation2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐPasswordChangeContinuation(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_verifyPasswordChangeFactor(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PasswordChangeContinuation(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_verifyPasswordChangeFactor_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_completePasswordChange(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_completePasswordChange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CompletePasswordChange(ctx, fc.Args["passwordChangeProof"].(string), fc.Args["newPassword"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *OperationResult) graphql.Marshaler {
+			return ec.marshalNOperationResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐOperationResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_completePasswordChange(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_OperationResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_completePasswordChange_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_verifyTwoFactor(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5578,6 +7644,358 @@ func (ec *executionContext) fieldContext_Mutation_verifyTwoFactor(ctx context.Co
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_verifyTwoFactor_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_startFactorEnrollment(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_startFactorEnrollment(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().StartFactorEnrollment(ctx, fc.Args["currentPassword"].(string), fc.Args["method"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *FactorEnrollmentPayload) graphql.Marshaler {
+			return ec.marshalNFactorEnrollmentPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorEnrollmentPayload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_startFactorEnrollment(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FactorEnrollmentPayload(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_startFactorEnrollment_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_verifyCurrentFactor(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_verifyCurrentFactor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().VerifyCurrentFactor(ctx, fc.Args["challengeId"].(uuid.UUID), fc.Args["method"].(string), fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *FactorManagementResult) graphql.Marshaler {
+			return ec.marshalNFactorManagementResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorManagementResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_verifyCurrentFactor(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FactorManagementResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_verifyCurrentFactor_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_completeFactorEnrollment(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_completeFactorEnrollment(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CompleteFactorEnrollment(ctx, fc.Args["challengeId"].(uuid.UUID), fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *FactorEnrollmentResult) graphql.Marshaler {
+			return ec.marshalNFactorEnrollmentResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorEnrollmentResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_completeFactorEnrollment(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FactorEnrollmentResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_completeFactorEnrollment_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_startContactChange(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_startContactChange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().StartContactChange(ctx, fc.Args["kind"].(string), fc.Args["contact"].(string), fc.Args["currentPassword"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *ContactChangeStartPayload) graphql.Marshaler {
+			return ec.marshalNContactChangeStartPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐContactChangeStartPayload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_startContactChange(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ContactChangeStartPayload(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_startContactChange_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_verifyContactChangeCurrent(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_verifyContactChangeCurrent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().VerifyContactChangeCurrent(ctx, fc.Args["kind"].(string), fc.Args["contact"].(string), fc.Args["challengeId"].(uuid.UUID), fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *VerificationIssuePayload) graphql.Marshaler {
+			return ec.marshalNVerificationIssuePayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerificationIssuePayload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_verifyContactChangeCurrent(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_VerificationIssuePayload(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_verifyContactChangeCurrent_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_completeContactChange(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_completeContactChange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CompleteContactChange(ctx, fc.Args["verificationId"].(uuid.UUID), fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *OperationResult) graphql.Marshaler {
+			return ec.marshalNOperationResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐOperationResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_completeContactChange(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_OperationResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_completeContactChange_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_startPhoneVerification(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_startPhoneVerification(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().StartPhoneVerification(ctx, fc.Args["phone"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *VerificationIssuePayload) graphql.Marshaler {
+			return ec.marshalNVerificationIssuePayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerificationIssuePayload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_startPhoneVerification(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_VerificationIssuePayload(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_startPhoneVerification_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_verifyPhone(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_verifyPhone(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().VerifyPhone(ctx, fc.Args["verificationId"].(uuid.UUID), fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *OperationResult) graphql.Marshaler {
+			return ec.marshalNOperationResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐOperationResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_verifyPhone(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_OperationResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_verifyPhone_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -6303,6 +8721,167 @@ func (ec *executionContext) fieldContext_PageInfo_hasNextPage(_ context.Context,
 	return graphql.NewScalarFieldContext("PageInfo", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
+func (ec *executionContext) _PasswordChangeContinuation_requiresTwoFactor(ctx context.Context, field graphql.CollectedField, obj *PasswordChangeContinuation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PasswordChangeContinuation_requiresTwoFactor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiresTwoFactor, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PasswordChangeContinuation_requiresTwoFactor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PasswordChangeContinuation", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _PasswordChangeContinuation_challengeId(ctx context.Context, field graphql.CollectedField, obj *PasswordChangeContinuation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PasswordChangeContinuation_challengeId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ChallengeID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PasswordChangeContinuation_challengeId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PasswordChangeContinuation", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PasswordChangeContinuation_secondFactorMethod(ctx context.Context, field graphql.CollectedField, obj *PasswordChangeContinuation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PasswordChangeContinuation_secondFactorMethod(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SecondFactorMethod, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PasswordChangeContinuation_secondFactorMethod(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PasswordChangeContinuation", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PasswordChangeContinuation_passwordChangeProof(ctx context.Context, field graphql.CollectedField, obj *PasswordChangeContinuation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PasswordChangeContinuation_passwordChangeProof(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PasswordChangeProof, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PasswordChangeContinuation_passwordChangeProof(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PasswordChangeContinuation", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PasswordChangeContinuation_expiresAt(ctx context.Context, field graphql.CollectedField, obj *PasswordChangeContinuation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PasswordChangeContinuation_expiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODateTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PasswordChangeContinuation_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PasswordChangeContinuation", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _PasswordForgotPayload_verificationId(ctx context.Context, field graphql.CollectedField, obj *PasswordForgotPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PasswordForgotPayload_verificationId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.VerificationID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PasswordForgotPayload_verificationId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PasswordForgotPayload", field, false, false, errors.New("field of type UUID does not have child fields"))
+}
+
+func (ec *executionContext) _PasswordForgotPayload_message(ctx context.Context, field graphql.CollectedField, obj *PasswordForgotPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PasswordForgotPayload_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PasswordForgotPayload_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PasswordForgotPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _Place_id(ctx context.Context, field graphql.CollectedField, obj *Place) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -6787,6 +9366,38 @@ func (ec *executionContext) fieldContext_Query_me(_ context.Context, field graph
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_User(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_factorStatus(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_factorStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().FactorStatus(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *FactorStatus) graphql.Marshaler {
+			return ec.marshalNFactorStatus2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorStatus(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_factorStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FactorStatus(ctx, field)
 		},
 	}
 	return fc, nil
@@ -7734,6 +10345,213 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _RegistrationPayload_id(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type UUID does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_username(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_username(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Username, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_username(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_email(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_email(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Email, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNEmail2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_email(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type Email does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_message(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_verificationId(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_verificationId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.VerificationID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_verificationId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type UUID does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_expiresAt(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_expiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDateTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_resendAfter(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_resendAfter(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ResendAfter, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDateTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_resendAfter(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_emailVerified(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_emailVerified(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EmailVerified, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_emailVerified(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _RegistrationPayload_deliveryStatus(ctx context.Context, field graphql.CollectedField, obj *RegistrationPayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationPayload_deliveryStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DeliveryStatus, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationPayload_deliveryStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationPayload", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _Report_id(ctx context.Context, field graphql.CollectedField, obj *Report) (ret graphql.Marshaler) {
@@ -9500,6 +12318,167 @@ func (ec *executionContext) fieldContext_User_role(_ context.Context, field grap
 	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type UserRole does not have child fields"))
 }
 
+func (ec *executionContext) _User_emailVerified(ctx context.Context, field graphql.CollectedField, obj *User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_emailVerified(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EmailVerified, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_User_emailVerified(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _User_phoneVerified(ctx context.Context, field graphql.CollectedField, obj *User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_phoneVerified(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PhoneVerified, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_User_phoneVerified(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _User_twoFactorEnabled(ctx context.Context, field graphql.CollectedField, obj *User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_twoFactorEnabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TwoFactorEnabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_User_twoFactorEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _VerificationIssuePayload_verificationId(ctx context.Context, field graphql.CollectedField, obj *VerificationIssuePayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_VerificationIssuePayload_verificationId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.VerificationID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_VerificationIssuePayload_verificationId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("VerificationIssuePayload", field, false, false, errors.New("field of type UUID does not have child fields"))
+}
+
+func (ec *executionContext) _VerificationIssuePayload_expiresAt(ctx context.Context, field graphql.CollectedField, obj *VerificationIssuePayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_VerificationIssuePayload_expiresAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDateTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_VerificationIssuePayload_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("VerificationIssuePayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _VerificationIssuePayload_resendAfter(ctx context.Context, field graphql.CollectedField, obj *VerificationIssuePayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_VerificationIssuePayload_resendAfter(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ResendAfter, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDateTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_VerificationIssuePayload_resendAfter(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("VerificationIssuePayload", field, false, false, errors.New("field of type DateTime does not have child fields"))
+}
+
+func (ec *executionContext) _VerificationIssuePayload_deliveryStatus(ctx context.Context, field graphql.CollectedField, obj *VerificationIssuePayload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_VerificationIssuePayload_deliveryStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DeliveryStatus, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_VerificationIssuePayload_deliveryStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("VerificationIssuePayload", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) ___Directive_name(ctx context.Context, field graphql.CollectedField, obj *introspection.Directive) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -10744,20 +13723,13 @@ func (ec *executionContext) unmarshalInputEnableTwoFactorInput(ctx context.Conte
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"userId", "secret", "code"}
+	fieldsInOrder := [...]string{"secret", "code"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "userId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("userId"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.UserID = data
 		case "secret":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("secret"))
 			data, err := ec.unmarshalNString2string(ctx, v)
@@ -10846,16 +13818,23 @@ func (ec *executionContext) unmarshalInputLoginInput(ctx context.Context, obj an
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"username", "password"}
+	fieldsInOrder := [...]string{"identifier", "username", "password"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "identifier":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("identifier"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Identifier = data
 		case "username":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("username"))
-			data, err := ec.unmarshalNString2string(ctx, v)
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -11015,7 +13994,7 @@ func (ec *executionContext) unmarshalInputRegisterUserInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"username", "email", "password", "phone", "birthDate", "countryOfResidence"}
+	fieldsInOrder := [...]string{"username", "email"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -11036,34 +14015,6 @@ func (ec *executionContext) unmarshalInputRegisterUserInput(ctx context.Context,
 				return it, err
 			}
 			it.Email = data
-		case "password":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("password"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Password = data
-		case "phone":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("phone"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Phone = data
-		case "birthDate":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("birthDate"))
-			data, err := ec.unmarshalODate2ᚖtimeᚐTime(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.BirthDate = data
-		case "countryOfResidence":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("countryOfResidence"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.CountryOfResidence = data
 		}
 	}
 	return it, nil
@@ -11210,27 +14161,20 @@ func (ec *executionContext) unmarshalInputVerifyContactInput(ctx context.Context
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"userId", "contact", "code"}
+	fieldsInOrder := [...]string{"verificationId", "code", "newPassword"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "userId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("userId"))
+		case "verificationId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("verificationId"))
 			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.UserID = data
-		case "contact":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contact"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Contact = data
+			it.VerificationID = data
 		case "code":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("code"))
 			data, err := ec.unmarshalNString2string(ctx, v)
@@ -11238,6 +14182,13 @@ func (ec *executionContext) unmarshalInputVerifyContactInput(ctx context.Context
 				return it, err
 			}
 			it.Code = data
+		case "newPassword":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("newPassword"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.NewPassword = data
 		}
 	}
 	return it, nil
@@ -11302,7 +14253,32 @@ func (ec *executionContext) _AuthToken(ctx context.Context, sel ast.SelectionSet
 			out.Values[i] = graphql.MarshalString("AuthToken")
 		case "token":
 			out.Values[i] = ec._AuthToken_token(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "accessExpiresAt":
+			out.Values[i] = ec._AuthToken_accessExpiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "sessionExpiresAt":
+			out.Values[i] = ec._AuthToken_sessionExpiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "requiresPasswordChange":
+			out.Values[i] = ec._AuthToken_requiresPasswordChange(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "passwordChangeProof":
+			out.Values[i] = ec._AuthToken_passwordChangeProof(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._AuthToken_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -11463,6 +14439,64 @@ func (ec *executionContext) _CityDetails(ctx context.Context, sel ast.SelectionS
 			}
 		case "imageUrl":
 			out.Values[i] = ec._CityDetails_imageUrl(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var contactChangeStartPayloadImplementors = []string{"ContactChangeStartPayload"}
+
+func (ec *executionContext) _ContactChangeStartPayload(ctx context.Context, sel ast.SelectionSet, obj *ContactChangeStartPayload) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, contactChangeStartPayloadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ContactChangeStartPayload")
+		case "requiresCurrentFactor":
+			out.Values[i] = ec._ContactChangeStartPayload_requiresCurrentFactor(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "challengeId":
+			out.Values[i] = ec._ContactChangeStartPayload_challengeId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "currentFactorMethod":
+			out.Values[i] = ec._ContactChangeStartPayload_currentFactorMethod(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._ContactChangeStartPayload_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "verification":
+			out.Values[i] = ec._ContactChangeStartPayload_verification(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -11837,6 +14871,198 @@ func (ec *executionContext) _Error(ctx context.Context, sel ast.SelectionSet, ob
 	return out
 }
 
+var factorEnrollmentPayloadImplementors = []string{"FactorEnrollmentPayload"}
+
+func (ec *executionContext) _FactorEnrollmentPayload(ctx context.Context, sel ast.SelectionSet, obj *FactorEnrollmentPayload) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, factorEnrollmentPayloadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FactorEnrollmentPayload")
+		case "challengeId":
+			out.Values[i] = ec._FactorEnrollmentPayload_challengeId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "method":
+			out.Values[i] = ec._FactorEnrollmentPayload_method(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._FactorEnrollmentPayload_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setupUri":
+			out.Values[i] = ec._FactorEnrollmentPayload_setupUri(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "currentFactorMethod":
+			out.Values[i] = ec._FactorEnrollmentPayload_currentFactorMethod(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var factorEnrollmentResultImplementors = []string{"FactorEnrollmentResult"}
+
+func (ec *executionContext) _FactorEnrollmentResult(ctx context.Context, sel ast.SelectionSet, obj *FactorEnrollmentResult) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, factorEnrollmentResultImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FactorEnrollmentResult")
+		case "backupCodes":
+			out.Values[i] = ec._FactorEnrollmentResult_backupCodes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var factorManagementResultImplementors = []string{"FactorManagementResult"}
+
+func (ec *executionContext) _FactorManagementResult(ctx context.Context, sel ast.SelectionSet, obj *FactorManagementResult) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, factorManagementResultImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FactorManagementResult")
+		case "completed":
+			out.Values[i] = ec._FactorManagementResult_completed(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "backupCodes":
+			out.Values[i] = ec._FactorManagementResult_backupCodes(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "enrollment":
+			out.Values[i] = ec._FactorManagementResult_enrollment(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var factorStatusImplementors = []string{"FactorStatus"}
+
+func (ec *executionContext) _FactorStatus(ctx context.Context, sel ast.SelectionSet, obj *FactorStatus) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, factorStatusImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FactorStatus")
+		case "method":
+			out.Values[i] = ec._FactorStatus_method(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totpRequired":
+			out.Values[i] = ec._FactorStatus_totpRequired(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "phoneVerified":
+			out.Values[i] = ec._FactorStatus_phoneVerified(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var holidayImplementors = []string{"Holiday"}
 
 func (ec *executionContext) _Holiday(ctx context.Context, sel ast.SelectionSet, obj *Holiday) graphql.Marshaler {
@@ -11907,6 +15133,21 @@ func (ec *executionContext) _LoginPayload(ctx context.Context, sel ast.Selection
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("LoginPayload")
+		case "requiresPasswordChange":
+			out.Values[i] = ec._LoginPayload_requiresPasswordChange(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "passwordChangeProof":
+			out.Values[i] = ec._LoginPayload_passwordChangeProof(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._LoginPayload_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "user":
 			out.Values[i] = ec._LoginPayload_user(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -11924,6 +15165,21 @@ func (ec *executionContext) _LoginPayload(ctx context.Context, sel ast.Selection
 			}
 		case "challengeId":
 			out.Values[i] = ec._LoginPayload_challengeId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "secondFactorMethod":
+			out.Values[i] = ec._LoginPayload_secondFactorMethod(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "accessExpiresAt":
+			out.Values[i] = ec._LoginPayload_accessExpiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "sessionExpiresAt":
+			out.Values[i] = ec._LoginPayload_sessionExpiresAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -11982,6 +15238,27 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "resendVerification":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_resendVerification(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "forgotPassword":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_forgotPassword(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "resetPassword":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_resetPassword(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "login":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_login(ctx, field)
@@ -12003,9 +15280,86 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "startPasswordChange":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_startPasswordChange(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "verifyPasswordChangeFactor":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_verifyPasswordChangeFactor(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "completePasswordChange":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_completePasswordChange(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "verifyTwoFactor":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_verifyTwoFactor(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "startFactorEnrollment":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_startFactorEnrollment(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "verifyCurrentFactor":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_verifyCurrentFactor(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "completeFactorEnrollment":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_completeFactorEnrollment(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "startContactChange":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_startContactChange(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "verifyContactChangeCurrent":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_verifyContactChangeCurrent(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "completeContactChange":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_completeContactChange(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "startPhoneVerification":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_startPhoneVerification(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "verifyPhone":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_verifyPhone(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -12218,6 +15572,107 @@ func (ec *executionContext) _PageInfo(ctx context.Context, sel ast.SelectionSet,
 	return out
 }
 
+var passwordChangeContinuationImplementors = []string{"PasswordChangeContinuation"}
+
+func (ec *executionContext) _PasswordChangeContinuation(ctx context.Context, sel ast.SelectionSet, obj *PasswordChangeContinuation) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, passwordChangeContinuationImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PasswordChangeContinuation")
+		case "requiresTwoFactor":
+			out.Values[i] = ec._PasswordChangeContinuation_requiresTwoFactor(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "challengeId":
+			out.Values[i] = ec._PasswordChangeContinuation_challengeId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "secondFactorMethod":
+			out.Values[i] = ec._PasswordChangeContinuation_secondFactorMethod(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "passwordChangeProof":
+			out.Values[i] = ec._PasswordChangeContinuation_passwordChangeProof(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._PasswordChangeContinuation_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var passwordForgotPayloadImplementors = []string{"PasswordForgotPayload"}
+
+func (ec *executionContext) _PasswordForgotPayload(ctx context.Context, sel ast.SelectionSet, obj *PasswordForgotPayload) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, passwordForgotPayloadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PasswordForgotPayload")
+		case "verificationId":
+			out.Values[i] = ec._PasswordForgotPayload_verificationId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "message":
+			out.Values[i] = ec._PasswordForgotPayload_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var placeImplementors = []string{"Place"}
 
 func (ec *executionContext) _Place(ctx context.Context, sel ast.SelectionSet, obj *Place) graphql.Marshaler {
@@ -12376,6 +15831,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_me(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "factorStatus":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_factorStatus(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -12841,6 +16318,84 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			})
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var registrationPayloadImplementors = []string{"RegistrationPayload"}
+
+func (ec *executionContext) _RegistrationPayload(ctx context.Context, sel ast.SelectionSet, obj *RegistrationPayload) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, registrationPayloadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RegistrationPayload")
+		case "id":
+			out.Values[i] = ec._RegistrationPayload_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "username":
+			out.Values[i] = ec._RegistrationPayload_username(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "email":
+			out.Values[i] = ec._RegistrationPayload_email(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "message":
+			out.Values[i] = ec._RegistrationPayload_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "verificationId":
+			out.Values[i] = ec._RegistrationPayload_verificationId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._RegistrationPayload_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "resendAfter":
+			out.Values[i] = ec._RegistrationPayload_resendAfter(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "emailVerified":
+			out.Values[i] = ec._RegistrationPayload_emailVerified(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deliveryStatus":
+			out.Values[i] = ec._RegistrationPayload_deliveryStatus(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -13562,6 +17117,74 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "emailVerified":
+			out.Values[i] = ec._User_emailVerified(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "phoneVerified":
+			out.Values[i] = ec._User_phoneVerified(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "twoFactorEnabled":
+			out.Values[i] = ec._User_twoFactorEnabled(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var verificationIssuePayloadImplementors = []string{"VerificationIssuePayload"}
+
+func (ec *executionContext) _VerificationIssuePayload(ctx context.Context, sel ast.SelectionSet, obj *VerificationIssuePayload) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, verificationIssuePayloadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("VerificationIssuePayload")
+		case "verificationId":
+			out.Values[i] = ec._VerificationIssuePayload_verificationId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._VerificationIssuePayload_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "resendAfter":
+			out.Values[i] = ec._VerificationIssuePayload_resendAfter(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deliveryStatus":
+			out.Values[i] = ec._VerificationIssuePayload_deliveryStatus(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -14032,6 +17655,16 @@ func (ec *executionContext) marshalNCity2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋ
 	return ec._City(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNContactChangeStartPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐContactChangeStartPayload(ctx context.Context, sel ast.SelectionSet, v *ContactChangeStartPayload) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ContactChangeStartPayload(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNCoordinates2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐCoordinates(ctx context.Context, sel ast.SelectionSet, v *Coordinates) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
@@ -14157,6 +17790,46 @@ func (ec *executionContext) unmarshalNEnableTwoFactorInput2githubᚗcomᚋNeratu
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNFactorEnrollmentPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorEnrollmentPayload(ctx context.Context, sel ast.SelectionSet, v *FactorEnrollmentPayload) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._FactorEnrollmentPayload(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNFactorEnrollmentResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorEnrollmentResult(ctx context.Context, sel ast.SelectionSet, v *FactorEnrollmentResult) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._FactorEnrollmentResult(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNFactorManagementResult2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorManagementResult(ctx context.Context, sel ast.SelectionSet, v *FactorManagementResult) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._FactorManagementResult(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNFactorStatus2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorStatus(ctx context.Context, sel ast.SelectionSet, v *FactorStatus) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._FactorStatus(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNFloat2float64(ctx context.Context, v any) (float64, error) {
 	res, err := graphql.UnmarshalFloatContext(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -14265,6 +17938,26 @@ func (ec *executionContext) marshalNOperationResult2ᚖgithubᚗcomᚋNeratusᚋ
 	return ec._OperationResult(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNPasswordChangeContinuation2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐPasswordChangeContinuation(ctx context.Context, sel ast.SelectionSet, v *PasswordChangeContinuation) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._PasswordChangeContinuation(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPasswordForgotPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐPasswordForgotPayload(ctx context.Context, sel ast.SelectionSet, v *PasswordForgotPayload) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._PasswordForgotPayload(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNPlace2ᚕᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐPlaceᚄ(ctx context.Context, sel ast.SelectionSet, v []*Place) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -14294,6 +17987,16 @@ func (ec *executionContext) marshalNPlace2ᚖgithubᚗcomᚋNeratusᚋgeoguide�
 func (ec *executionContext) unmarshalNRegisterUserInput2githubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐRegisterUserInput(ctx context.Context, v any) (RegisterUserInput, error) {
 	res, err := ec.unmarshalInputRegisterUserInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNRegistrationPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐRegistrationPayload(ctx context.Context, sel ast.SelectionSet, v *RegistrationPayload) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RegistrationPayload(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNReport2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐReport(ctx context.Context, sel ast.SelectionSet, v *Report) graphql.Marshaler {
@@ -14593,6 +18296,16 @@ func (ec *executionContext) marshalNUserRole2githubᚗcomᚋNeratusᚋgeoguide�
 	return v
 }
 
+func (ec *executionContext) marshalNVerificationIssuePayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerificationIssuePayload(ctx context.Context, sel ast.SelectionSet, v *VerificationIssuePayload) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._VerificationIssuePayload(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNVerifyContactInput2githubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerifyContactInput(ctx context.Context, v any) (VerifyContactInput, error) {
 	res, err := ec.unmarshalInputVerifyContactInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -14830,6 +18543,13 @@ func (ec *executionContext) marshalOError2ᚖgithubᚗcomᚋNeratusᚋgeoguide�
 	return ec._Error(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalOFactorEnrollmentPayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐFactorEnrollmentPayload(ctx context.Context, sel ast.SelectionSet, v *FactorEnrollmentPayload) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._FactorEnrollmentPayload(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalOFloat2ᚖfloat64(ctx context.Context, v any) (*float64, error) {
 	if v == nil {
 		return nil, nil
@@ -15027,6 +18747,13 @@ func (ec *executionContext) marshalOUser2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋ
 		return graphql.Null
 	}
 	return ec._User(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOVerificationIssuePayload2ᚖgithubᚗcomᚋNeratusᚋgeoguideᚋinternalᚋdeliveryᚋgenᚋgraphqlᚐVerificationIssuePayload(ctx context.Context, sel ast.SelectionSet, v *VerificationIssuePayload) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._VerificationIssuePayload(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalO__EnumValue2ᚕgithubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐEnumValueᚄ(ctx context.Context, sel ast.SelectionSet, v []introspection.EnumValue) graphql.Marshaler {

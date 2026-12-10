@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { getTrip, updateTrip, addPlaceToTrip, removePlaceFromTrip } from "../api/trips";
 import { searchCities, getPlacesByCity } from "../api/catalog";
 import { getFavourites } from "../api/favourites";
@@ -7,7 +7,6 @@ import type { TripDetail, City, Place } from "../types/api";
 
 export default function TripDetailPage() {
     const { id } = useParams();
-    const navigate = useNavigate();
     const [trip, setTrip] = useState<TripDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState(false);
@@ -38,8 +37,8 @@ export default function TripDetailPage() {
                 budget: res.data.budget || 0,
                 notes: res.data.notes || "",
             });
-        } catch (err: any) {
-            console.error(err);
+        } catch {
+            console.error("Request failed");
         } finally {
             setLoading(false);
         }
@@ -49,8 +48,8 @@ export default function TripDetailPage() {
         try {
             const res = await searchCities("", { limit: 200 });
             setCities(res.data);
-        } catch (err) {
-            console.error("Failed to load cities", err);
+        } catch {
+            console.error("Failed to load cities");
         }
     };
 
@@ -58,8 +57,8 @@ export default function TripDetailPage() {
         try {
             const data = await getFavourites({ limit: 200 });
             setFavourites(data);
-        } catch (err) {
-            console.error("Failed to load favourites", err);
+        } catch {
+            console.error("Failed to load favourites");
         }
     };
 
@@ -79,8 +78,8 @@ export default function TripDetailPage() {
             try {
                 const res = await getPlacesByCity(selectedCityId, { limit: 100 });
                 setPlaces(res.data);
-            } catch (err) {
-                console.error("Failed to load places", err);
+            } catch {
+                console.error("Failed to load places");
             }
         };
         loadPlaces();
