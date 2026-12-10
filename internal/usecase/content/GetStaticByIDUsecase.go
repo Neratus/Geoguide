@@ -44,14 +44,14 @@ func (uc *GetStaticPageByIDUseCase) Execute(ctx context.Context, req GetStaticPa
 	uc.logger.Info("getting static page by ID", "id", req.ID)
 
 	page, err := uc.staticRepo.FindByID(ctx, req.ID)
-	if err != nil || page == nil {
+	if err != nil || page == nil || !page.IsPublished() {
 		uc.logger.Warn("static page not found", "id", req.ID)
 		return nil, usecase_errors.ErrStaticPageNotFound
 	}
 
 	publishedAt := ""
-	if !page.GetPublishedAt().IsZero() {
-		publishedAt = page.GetPublishedAt().Format("2006-01-02 15:04:05")
+	if published := page.GetPublishedAt(); published != nil && !published.IsZero() {
+		publishedAt = published.Format("2006-01-02 15:04:05")
 	}
 
 	return &StaticPageResponse{

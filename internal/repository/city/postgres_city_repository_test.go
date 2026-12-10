@@ -27,7 +27,7 @@ var testPool *pgxpool.Pool
 var testQueries *postgreSQL.Queries
 
 func TestMain(m *testing.M) {
-	cfg, err := configPkg.LoadTest()
+	cfg, err := configPkg.LoadIsolatedTest()
 	if err != nil {
 		log.Fatalf("Failed to load test config: %v", err)
 	}

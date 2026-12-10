@@ -1,108 +1,38 @@
+# Disposable legacy integration-test infrastructure. Use scripts/tiopo/run-ci-integration.py.
 services:
   postgres:
     image: postgres:15-alpine
     environment:
-      POSTGRES_USER: app_user
-      POSTGRES_PASSWORD: app_password
-      POSTGRES_DB: geoguide_e2e
+      POSTGRES_USER: ci_user
+      POSTGRES_PASSWORD: ${CI_DB_PASSWORD:?run run-ci-integration.py}
+      POSTGRES_DB: geoguide_ci
+    ports: ['127.0.0.1::5432']
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app_user -d geoguide_e2e"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    networks:
-      - test-net
-
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    environment:
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USER=app_user
-      - DB_PASSWORD=app_password
-      - DB_NAME=geoguide_e2e
-      - DB_SSLMODE=disable
-      - APP_PORT=8080
-    ports:
-      - "8080:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      seaweedfs:
-        condition: service_started
-    networks:
-      - test-net
-    command: ["-config", "config/config.ci.yaml"]
-
-  tester:
-    build:
-      context: .
-      dockerfile: Dockerfile.test
-    environment:
-      - APP_URL=http://app:8080
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USER=app_user
-      - DB_PASSWORD=app_password
-      - DB_NAME=geoguide_e2e
-    depends_on:
-      app:
-        condition: service_started
-    networks:
-      - test-net
-    command:
-      - sh
-      - -c
-      - |
-        set -e
-        echo "=== UNIT TESTS ==="
-        go test -v ./internal/usecase/... ./internal/repository/... \
-          2>&1 | tee /tmp/unit.log
-
-        echo "=== INTEGRATION TESTS ==="
-        go test -v -tags=postgres -p 1 \
-          -coverprofile=/app/coverage/coverage.out \
-          ./internal/repository/... ./internal/usecase/... \
-          2>&1 | tee /tmp/integration.log
-
-        echo "=== REPORT ==="
-        mkdir -p /app/coverage /app/allure-results
-        cat /tmp/unit.log /tmp/integration.log /tmp/e2e.log \
-          | go-junit-report > /app/allure-results/junit-report.xml
-        gocov convert /app/coverage/coverage.out > /app/coverage/coverage.json
-
-        echo "=== ALL TESTS PASSED ==="
-    volumes:
-      - ./coverage:/app/coverage
-      - ./allure-results:/app/allure-results
+      test: [CMD, pg_isready, -U, ci_user, -d, geoguide_ci]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+    volumes: [pgdata:/var/lib/postgresql/data]
   redis:
     image: redis:7-alpine
-    networks:
-      - test-net
+    ports: ['127.0.0.1::6379']
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  seaweedfs:
-    image: chrislusf/seaweedfs:latest
-    command: server -s3 -s3.port=8333
-    ports:
-      - "8333:8333"
-    networks:
-      - test-net
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8333/"]
-      interval: 5s
+      test: [CMD, redis-cli, ping]
+      interval: 2s
       timeout: 3s
-      retries: 10
-      start_period: 10s
-
-networks:
-  test-net:
-    driver: bridge
+      retries: 45
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.47
+    command: [server, -s3, -s3.port=8333, -s3.config=/run/ci-s3.json, -master.volumeSizeLimitMB=100]
+    ports: ['127.0.0.1::8333']
+    volumes:
+      - ${CI_RUNTIME:?run run-ci-integration.py}/s3.json:/run/ci-s3.json:ro
+      - s3data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'nc -z 127.0.0.1 8333']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+volumes:
+  pgdata:
+  s3data:

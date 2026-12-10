@@ -8,9 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
   actions: read
 
 concurrency:
@@ -33,7 +31,7 @@ jobs:
           cache: true
 
       - name: Build application
-        run: go build -v ./...
+        run: go build -v -tags=go_tarantool_ssl_disable ./...
 
   unit-tests:
     name: Unit Tests
@@ -41,62 +39,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
           cache: true
-
-      - name: Start test infrastructure
+      - name: Test report exit-code propagation
         run: |
-          docker compose -f docker-compose.yml \
-            --profile postgres --profile redis \
-            up -d postgres redis seaweedfs
-
-          echo "Waiting for Postgres..."
-          for i in $(seq 1 30); do
-            docker compose -f docker-compose.yml exec -T postgres \
-              pg_isready -U app_user -d dev && break
-            sleep 2
-          done
-
-          echo "Waiting for Redis..."
-          for i in $(seq 1 30); do
-            docker compose -f docker-compose.yml exec -T redis \
-              redis-cli ping && break
-            sleep 2
-          done
-
-          echo "Waiting for SeaweedFS S3 port 8333..."
-          for i in $(seq 1 60); do
-            if (exec 3<>/dev/tcp/127.0.0.1/8333) 2>/dev/null; then
-              exec 3<&- 3>&-
-              echo "SeaweedFS port 8333 is open"
-              break
-            fi
-            sleep 2
-          done
-
-          echo "--- Containers ---"
-          docker compose -f docker-compose.yml ps
-          echo "--- SeaweedFS logs ---"
-          docker compose -f docker-compose.yml logs --tail=50 seaweedfs || true
-
+          python3 scripts/tiopo/test-go-test-report.py
+          python3 scripts/tiopo/test-run-ci-integration.py
       - name: Run Unit Tests
-        run: |
-          mkdir -p allure-results-unit coverage
-          make test-unit
-
-      - name: Show unit results (debug)
-        if: always()
-        run: |
-          echo "--- allure-results-unit ---"
-          ls -la allure-results-unit || true
-
-      - name: Upload Unit Test Results
+        run: make test-unit
+      - name: Upload Unit Tests results
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -105,77 +59,20 @@ jobs:
           retention-days: 1
           if-no-files-found: warn
 
-      - name: Collect docker logs on failure
-        if: failure()
-        run: docker compose -f docker-compose.yml logs --no-color
-
-      - name: Stop infrastructure
-        if: always()
-        run: docker compose -f docker-compose.yml down -v
-
   integration-tests:
     name: Integration Tests
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
           cache: true
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Start test infrastructure
-        run: |
-          docker compose -f docker-compose.yml \
-            --profile postgres --profile redis \
-            up -d postgres redis seaweedfs
-
-          echo "Waiting for Postgres..."
-          for i in $(seq 1 30); do
-            docker compose -f docker-compose.yml exec -T postgres \
-              pg_isready -U app_user -d dev && break
-            sleep 2
-          done
-
-          echo "Waiting for Redis..."
-          for i in $(seq 1 30); do
-            docker compose -f docker-compose.yml exec -T redis \
-              redis-cli ping && break
-            sleep 2
-          done
-
-          echo "Waiting for SeaweedFS S3 port 8333..."
-          for i in $(seq 1 60); do
-            if (exec 3<>/dev/tcp/127.0.0.1/8333) 2>/dev/null; then
-              exec 3<&- 3>&-
-              echo "SeaweedFS port 8333 is open"
-              break
-            fi
-            sleep 2
-          done
-
-          docker compose -f docker-compose.yml ps
-          docker compose -f docker-compose.yml logs --tail=50 seaweedfs || true
-
       - name: Run Integration Tests
-        run: |
-          mkdir -p allure-results-integration coverage
-          make test-integration
-
-      - name: Show integration results (debug)
-        if: always()
-        run: |
-          echo "--- allure-results-integration ---"
-          ls -la allure-results-integration || true
-
-      - name: Upload Integration Test Results
+        run: python3 -u scripts/tiopo/run-ci-integration.py
+      - name: Upload Integration Tests results
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -184,102 +81,22 @@ jobs:
           retention-days: 1
           if-no-files-found: warn
 
-      - name: Collect docker logs on failure
-        if: failure()
-        run: docker compose -f docker-compose.yml logs --no-color
-
-      - name: Stop infrastructure
-        if: always()
-        run: docker compose -f docker-compose.yml down -v
-
   e2e-tests:
     name: E2E Tests
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
           cache: true
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Start test infrastructure
-        run: |
-          docker compose -f docker-compose.yml \
-            --profile postgres --profile redis \
-            up -d postgres redis seaweedfs
-
-          echo "Waiting for Postgres..."
-          for i in $(seq 1 30); do
-            docker compose -f docker-compose.yml exec -T postgres \
-              pg_isready -U app_user -d dev && break
-            sleep 2
-          done
-
-          echo "Waiting for Redis..."
-          for i in $(seq 1 30); do
-            docker compose -f docker-compose.yml exec -T redis \
-              redis-cli ping && break
-            sleep 2
-          done
-
-          echo "Waiting for SeaweedFS S3 port 8333..."
-          for i in $(seq 1 60); do
-            if (exec 3<>/dev/tcp/127.0.0.1/8333) 2>/dev/null; then
-              exec 3<&- 3>&-
-              echo "SeaweedFS port 8333 is open"
-              break
-            fi
-            sleep 2
-          done
-
-          docker compose -f docker-compose.yml ps
-          docker compose -f docker-compose.yml logs --tail=50 seaweedfs || true
-
-      - name: Build and start application
-        run: |
-          go build -o /tmp/geoguide_api ./cmd/api
-          nohup /tmp/geoguide_api -config config/config.yaml > /tmp/app.log 2>&1 &
-          echo "Waiting for app on :8080 ..."
-          for i in $(seq 1 30); do
-            if (echo > /dev/tcp/127.0.0.1/8080) 2>/dev/null; then
-              echo "App is up"
-              break
-            fi
-            sleep 2
-          done
-          echo "--- App startup log ---"
-          cat /tmp/app.log || true
-
       - name: Run E2E Tests
         env:
-          APP_URL: http://127.0.0.1:8080
-          DB_HOST: 127.0.0.1
-          DB_PORT: "5433"
-          DB_USER: app_user
-          DB_PASSWORD: your_secure_password
-          DB_NAME: dev
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: "6379"
-          S3_ENDPOINT: http://127.0.0.1:8333
-        run: |
-          mkdir -p allure-results-e2e coverage
-          make test-e2e
-
-      - name: Show e2e results (debug)
-        if: always()
-        run: |
-          echo "--- allure-results-e2e ---"
-          ls -la allure-results-e2e || true
-
-      - name: Upload E2E Test Results
+          E2E_MODE: embedded
+        run: make test-e2e
+      - name: Upload E2E Tests results
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -288,21 +105,78 @@ jobs:
           retention-days: 1
           if-no-files-found: warn
 
-      - name: Collect app and docker logs on failure
-        if: failure()
+  auth-bdd:
+    name: Auth BDD (35 cases)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check report validation
         run: |
-          echo "=== App log ==="
-          cat /tmp/app.log || true
-          echo "=== Docker logs ==="
-          docker compose -f docker-compose.yml logs --no-color || true
-
-      - name: Stop infrastructure
+          python3 scripts/tiopo/test-check-bdd.py
+          python3 scripts/tiopo/test-auth-ci.py
+      - name: Require committed BDD dependency lock
+        run: test -s internal/e2e/auth/go.sum
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: internal/e2e/auth/go.sum
+      - name: Check auth harness unit tests
+        run: make test-auth-unit
+      - name: Run six isolated Godog features
+        run: python3 -u scripts/tiopo/run-auth-ci.py --mode bdd --output allure-results-auth-bdd
+      - name: Upload BDD reports
         if: always()
-        run: docker compose -f docker-compose.yml down -v
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-auth-bdd
+          path: allure-results-auth-bdd/
+          retention-days: 7
+          if-no-files-found: warn
+
+  auth-journey:
+    name: Auth Journey (24 actions)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require committed BDD dependency lock
+        run: test -s internal/e2e/auth/go.sum
+      - name: Run ordered authentication journey
+        run: python3 -u scripts/tiopo/run-auth-ci.py --mode journey --output allure-results-auth-journey
+      - name: Upload journey reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-auth-journey
+          path: allure-results-auth-journey/
+          retention-days: 7
+          if-no-files-found: warn
+
+  required-test-gate:
+    name: Required Test Gate
+    needs: [build, unit-tests, integration-tests, e2e-tests, auth-bdd, auth-journey]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require success of every test stage
+        env:
+          BUILD: ${{ needs.build.result }}
+          UNIT: ${{ needs.unit-tests.result }}
+          INTEGRATION: ${{ needs.integration-tests.result }}
+          E2E: ${{ needs.e2e-tests.result }}
+          BDD: ${{ needs.auth-bdd.result }}
+          JOURNEY: ${{ needs.auth-journey.result }}
+        run: |
+          for result in "$BUILD" "$UNIT" "$INTEGRATION" "$E2E" "$BDD" "$JOURNEY"; do
+            test "$result" = success || exit 1
+          done
 
   test-summary:
     name: Test Summary
-    needs: [unit-tests, integration-tests, e2e-tests]
+    needs: [unit-tests, integration-tests, e2e-tests, auth-bdd, auth-journey]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -310,7 +184,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           pattern: allure-results-*
-          merge-multiple: true
+          merge-multiple: false
           path: test-results
 
       - name: Generate Test Summary
@@ -322,8 +196,11 @@ jobs:
 
   report-and-deploy:
     name: Allure Report & Deploy
-    needs: [unit-tests, integration-tests, e2e-tests]
-    if: always()
+    permissions:
+      contents: write
+      actions: read
+    needs: [unit-tests, integration-tests, e2e-tests, auth-bdd, auth-journey]
+    if: ${{ always() && github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -379,6 +256,20 @@ jobs:
           name: allure-results-e2e
           path: allure-results/e2e
 
+      - name: Download BDD Allure results
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: allure-results-auth-bdd
+          path: allure-results/auth-bdd
+
+      - name: Download journey Allure results
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: allure-results-auth-journey
+          path: allure-results/auth-journey
+
       - name: Download previous Allure history
         if: steps.prev-run.outputs.run_id != ''
         uses: actions/download-artifact@v4
@@ -420,7 +311,7 @@ jobs:
       - name: Generate Allure report
         run: |
           ANY=0
-          for d in allure-results/unit allure-results/integration allure-results/e2e; do
+          for d in allure-results/unit allure-results/integration allure-results/e2e allure-results/auth-bdd allure-results/auth-journey; do
             if [ -d "$d" ] && [ "$(ls -A "$d" 2>/dev/null | grep -v '^history$')" ]; then
               ANY=1
             fi
@@ -430,10 +321,13 @@ jobs:
             printf 'No test results were produced.\n' > allure-results/unit/placeholder.txt
           fi
 
+          mkdir -p allure-results/{unit,integration,e2e,auth-bdd,auth-journey}
           allure generate \
             allure-results/unit \
             allure-results/integration \
             allure-results/e2e \
+            allure-results/auth-bdd \
+            allure-results/auth-journey \
             -o allure-report --clean
 
           echo "--- allure-report/history ---"
@@ -449,7 +343,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Deploy Allure report to GitHub Pages
-        if: always()
+        if: success()
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -459,16 +353,3 @@ jobs:
           user_name: "github-actions[bot]"
           user_email: "github-actions[bot]@users.noreply.github.com"
           commit_message: "Allure report: run #${{ github.run_number }}"
-
-      - name: Fail workflow if any test stage failed
-        if: always()
-        run: |
-          echo "Unit:        ${{ needs.unit-tests.result }}"
-          echo "Integration: ${{ needs.integration-tests.result }}"
-          echo "E2E:         ${{ needs.e2e-tests.result }}"
-          if [ "${{ needs.unit-tests.result }}" = "failure" ] || \
-             [ "${{ needs.integration-tests.result }}" = "failure" ] || \
-             [ "${{ needs.e2e-tests.result }}" = "failure" ]; then
-            echo "::error::One or more test stages failed."
-            exit 1
-          fi

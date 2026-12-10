@@ -87,7 +87,7 @@ func setupPostgresForMain(baseConnStr, migrationsPath string) (*pgxpool.Pool, fu
 }
 
 func TestMain(m *testing.M) {
-	cfg, err := configPkg.LoadTest()
+	cfg, err := configPkg.LoadIsolatedTest()
 	if err != nil {
 		log.Fatalf("Failed to load test config: %v", err)
 	}
@@ -371,7 +371,7 @@ func TestDeleteTripUseCase_Integration(t *testing.T) {
 		trip := builders.NewTripBuilder().WithUserID(user.GetId()).Build()
 		require.NoError(t, tripRepo.Save(ctx, trip))
 
-		req := dto.DeleteTripRequest{TripID: trip.GetId()}
+		req := dto.DeleteTripRequest{TripID: trip.GetId(), UserID: user.GetId()}
 
 		err := uc.Execute(ctx, req)
 
@@ -381,4 +381,37 @@ func TestDeleteTripUseCase_Integration(t *testing.T) {
 		require.Error(t, err)
 	})
 
+}
+
+func TestTripMutationOwnership_Integration(t *testing.T) {
+	ctx := context.Background()
+	tripRepo, userRepo, placeRepo, cityRepo, countryRepo := setupTest(t)
+	owner := builders.NewUserBuilder().Build()
+	require.NoError(t, userRepo.Save(ctx, owner))
+	country := builders.NewCountryBuilder().Build()
+	require.NoError(t, countryRepo.Save(ctx, country))
+	city := builders.NewCityBuilder().WithCountryID(country.GetId()).Build()
+	require.NoError(t, cityRepo.Save(ctx, city))
+	place := builders.NewPlaceBuilder().WithCityID(city.GetId()).Build()
+	require.NoError(t, placeRepo.Save(ctx, place))
+	trip := builders.NewTripBuilder().WithUserID(owner.GetId()).Build()
+	require.NoError(t, tripRepo.Save(ctx, trip))
+	require.NoError(t, tripRepo.AddPlace(ctx, trip.GetId(), place.GetId(), 1, nil, 60, ""))
+	remove := NewRemovePlaceFromTripUseCase(tripRepo, newTestLogger())
+	deleteTrip := NewDeleteTripUseCase(tripRepo, newTestLogger())
+	outsider := uuid.New()
+	req := dto.RemovePlaceFromTripRequest{TripID: trip.GetId(), PlaceID: place.GetId(), UserID: outsider}
+	require.ErrorIs(t, remove.Execute(ctx, req), usecase_errors.ErrTripNotFound)
+	require.ErrorIs(t, deleteTrip.Execute(ctx, dto.DeleteTripRequest{TripID: trip.GetId(), UserID: outsider}), usecase_errors.ErrTripNotFound)
+	places, err := tripRepo.GetPlaces(ctx, trip.GetId())
+	require.NoError(t, err)
+	require.Len(t, places, 1)
+	req.UserID = owner.GetId()
+	require.NoError(t, remove.Execute(ctx, req))
+	require.NoError(t, remove.Execute(ctx, req))
+	places, err = tripRepo.GetPlaces(ctx, trip.GetId())
+	require.NoError(t, err)
+	require.Empty(t, places)
+	require.NoError(t, deleteTrip.Execute(ctx, dto.DeleteTripRequest{TripID: trip.GetId(), UserID: owner.GetId()}))
+	require.ErrorIs(t, deleteTrip.Execute(ctx, dto.DeleteTripRequest{TripID: trip.GetId(), UserID: owner.GetId()}), usecase_errors.ErrTripNotFound)
 }

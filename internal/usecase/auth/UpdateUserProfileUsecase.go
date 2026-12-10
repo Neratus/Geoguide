@@ -2,9 +2,12 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/Neratus/geoguide/internal/delivery/dto"
+	"github.com/Neratus/geoguide/internal/domain"
 	"github.com/Neratus/geoguide/internal/domain/interfaces"
 	usecase_errors "github.com/Neratus/geoguide/internal/usecase"
 	"github.com/google/uuid"
@@ -29,11 +32,10 @@ func NewUpdateUserProfileUseCase(
 }
 
 func (uc *UpdateUserProfileUseCase) Execute(ctx context.Context, req dto.UpdateUserProfileRequest) (*dto.UpdateUserProfileResponse, error) {
-	uc.logger.Info("updating user profile", "token", req.Token)
 
 	var userID uuid.UUID
 	if err := uc.sessionRepo.Get(ctx, req.Token, &userID); err != nil {
-		uc.logger.Warn("invalid or expired session", "error", err)
+		uc.logger.Warn("invalid or expired session")
 		return nil, usecase_errors.ErrInvalidSession
 	}
 
@@ -48,39 +50,38 @@ func (uc *UpdateUserProfileUseCase) Execute(ctx context.Context, req dto.UpdateU
 		return nil, usecase_errors.ErrUserBlocked
 	}
 
-	if req.Username != nil && *req.Username != "" {
-		if *req.Username != user.GetUsername() {
-			existingUser, _ := uc.userRepo.FindByUsername(ctx, *req.Username)
-			if existingUser != nil && existingUser.GetId() != userID {
-				return nil, usecase_errors.ErrUsernameAlreadyExists
-			}
+	if req.Username != nil {
+		normalized, err := domain.NormalizeUsername(*req.Username)
+		if err != nil {
+			return nil, err
 		}
-		user.SetUsername(*req.Username)
+		req.Username = &normalized
 	}
-
-	if req.Phone != nil {
-		user.SetPhone(*req.Phone)
+	if req.Phone != nil && user.IsPhoneVerified() && *req.Phone != user.GetPhone() {
+		return nil, ErrVerifiedPhoneChange
 	}
-
-	if req.BirthDate != nil {
-		user.SetBirthDate(req.BirthDate)
+	profiles, ok := uc.userRepo.(interfaces.ProfileRepository)
+	if !ok {
+		return nil, usecase_errors.ErrLoginUnavailable
 	}
-
-	if req.CountryOfResidence != nil {
-		user.SetCountryOfResidence(*req.CountryOfResidence)
+	patch := interfaces.ProfilePatch{Username: req.Username, Phone: req.Phone, BirthDate: req.BirthDate, CountryOfResidence: req.CountryOfResidence, AvatarURL: req.AvatarURL, FavoriteCategories: req.FavoriteCategories}
+	if err := profiles.UpdateProfile(ctx, userID, patch); err != nil {
+		if errors.Is(err, domain.ErrUserConflict) {
+			return nil, usecase_errors.ErrUsernameAlreadyExists
+		}
+		uc.logger.Error("profile update failed")
+		return nil, usecase_errors.ErrLoginUnavailable
 	}
-
-	if req.AvatarURL != nil {
-		user.SetAvatarUrl(*req.AvatarURL)
+	user, err = uc.userRepo.FindByID(ctx, userID)
+	if err != nil {
+		return nil, usecase_errors.ErrLoginUnavailable
 	}
-
-	if req.FavoriteCategories != nil {
-		user.SetFavoriteCategories(req.FavoriteCategories)
+	if user == nil {
+		return nil, usecase_errors.ErrUserNotFound
 	}
-
-	if err := uc.userRepo.Update(ctx, user); err != nil {
-		uc.logger.Error("failed to update user", "error", err, "user_id", userID)
-		return nil, err
+	var birthDate string
+	if date := user.GetBirthDate(); date != nil {
+		birthDate = date.Format("2006-01-02")
 	}
 
 	uc.logger.Info("user profile updated successfully", "user_id", userID)
@@ -90,8 +91,8 @@ func (uc *UpdateUserProfileUseCase) Execute(ctx context.Context, req dto.UpdateU
 		Username:           user.GetUsername(),
 		Email:              user.GetEmail(),
 		Phone:              user.GetPhone(),
-		RegisteredAt:       user.GetRegisteredAt().Format("2006-01-02 15:04:05"),
-		BirthDate:          user.GetBirthDate().Format("2006-01-02"),
+		RegisteredAt:       user.GetRegisteredAt().Format(time.RFC3339),
+		BirthDate:          birthDate,
 		CountryOfResidence: user.GetCountryOfResidence(),
 		AvatarURL:          user.GetAvatarUrl(),
 		FavoriteCategories: user.GetFavoriteCategories(),

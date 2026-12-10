@@ -8,6 +8,60 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuthEmailSecondFactor struct {
+	UserID    pgtype.UUID        `json:"user_id"`
+	EnabledAt pgtype.Timestamptz `json:"enabled_at"`
+}
+
+type AuthFactorEnrollment struct {
+	ID              pgtype.UUID        `json:"id"`
+	UserID          pgtype.UUID        `json:"user_id"`
+	AuthVersion     int64              `json:"auth_version"`
+	SessionID       string             `json:"session_id"`
+	Method          string             `json:"method"`
+	EncryptedSecret []byte             `json:"encrypted_secret"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	Attempts        int32              `json:"attempts"`
+	LastFailedAt    pgtype.Timestamptz `json:"last_failed_at"`
+	Consumed        bool               `json:"consumed"`
+	PreviousMethod  string             `json:"previous_method"`
+}
+
+type AuthPasswordChangeProof struct {
+	Digest      []byte             `json:"digest"`
+	UserID      pgtype.UUID        `json:"user_id"`
+	AuthVersion int64              `json:"auth_version"`
+	Intent      string             `json:"intent"`
+	SessionID   pgtype.Text        `json:"session_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	Consumed    bool               `json:"consumed"`
+}
+
+type AuthSecondFactorChallenge struct {
+	ID                   pgtype.UUID        `json:"id"`
+	UserID               pgtype.UUID        `json:"user_id"`
+	AuthVersion          int64              `json:"auth_version"`
+	Attempts             int32              `json:"attempts"`
+	Consumed             bool               `json:"consumed"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt            pgtype.Timestamptz `json:"expires_at"`
+	Purpose              string             `json:"purpose"`
+	SessionID            pgtype.Text        `json:"session_id"`
+	Method               string             `json:"method"`
+	LastFailedAt         pgtype.Timestamptz `json:"last_failed_at"`
+	ManagementTarget     pgtype.Text        `json:"management_target"`
+	ManagementVerifiedAt pgtype.Timestamptz `json:"management_verified_at"`
+	ManagementApplied    bool               `json:"management_applied"`
+	ManagementContact    pgtype.Text        `json:"management_contact"`
+}
+
+type AuthSmsSecondFactor struct {
+	UserID    pgtype.UUID        `json:"user_id"`
+	EnabledAt pgtype.Timestamptz `json:"enabled_at"`
+}
+
 type City struct {
 	ID          pgtype.UUID  `json:"id"`
 	Name        string       `json:"name"`
@@ -58,6 +112,24 @@ type Holiday struct {
 	IsNational  pgtype.Bool `json:"is_national"`
 	CountryID   pgtype.UUID `json:"country_id"`
 	ImageID     pgtype.UUID `json:"image_id"`
+}
+
+type NotificationOutbox struct {
+	ID               pgtype.UUID        `json:"id"`
+	ChallengeID      pgtype.UUID        `json:"challenge_id"`
+	EventType        string             `json:"event_type"`
+	EncryptedPayload []byte             `json:"encrypted_payload"`
+	Status           string             `json:"status"`
+	AttemptCount     int32              `json:"attempt_count"`
+	MaxAttempts      int32              `json:"max_attempts"`
+	NextAttemptAt    pgtype.Timestamptz `json:"next_attempt_at"`
+	LeaseToken       pgtype.UUID        `json:"lease_token"`
+	LeaseUntil       pgtype.Timestamptz `json:"lease_until"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	SentAt           pgtype.Timestamptz `json:"sent_at"`
+	LastErrorCode    pgtype.Text        `json:"last_error_code"`
 }
 
 type Place struct {
@@ -143,29 +215,52 @@ type TripPlace struct {
 }
 
 type User struct {
-	ID                 pgtype.UUID      `json:"id"`
-	Role               string           `json:"role"`
-	Username           string           `json:"username"`
-	Email              string           `json:"email"`
-	PasswordHash       string           `json:"password_hash"`
-	Phone              pgtype.Text      `json:"phone"`
-	RegisteredAt       pgtype.Timestamp `json:"registered_at"`
-	BirthDate          pgtype.Date      `json:"birth_date"`
-	CountryOfResidence pgtype.Text      `json:"country_of_residence"`
-	AvatarUrl          pgtype.Text      `json:"avatar_url"`
-	FavoriteCategories []string         `json:"favorite_categories"`
-	IsBlocked          pgtype.Bool      `json:"is_blocked"`
-	BlockedAt          pgtype.Timestamp `json:"blocked_at"`
-	BlockReason        pgtype.Text      `json:"block_reason"`
-	EmailVerified      pgtype.Bool      `json:"email_verified"`
-	PhoneVerified      pgtype.Bool      `json:"phone_verified"`
-	TwoFactorEnabled   pgtype.Bool      `json:"two_factor_enabled"`
-	TwoFactorSecret    pgtype.Text      `json:"two_factor_secret"`
-	BackupCodes        []string         `json:"backup_codes"`
+	ID                 pgtype.UUID        `json:"id"`
+	Role               string             `json:"role"`
+	Username           string             `json:"username"`
+	Email              string             `json:"email"`
+	PasswordHash       string             `json:"password_hash"`
+	Phone              pgtype.Text        `json:"phone"`
+	RegisteredAt       pgtype.Timestamp   `json:"registered_at"`
+	BirthDate          pgtype.Date        `json:"birth_date"`
+	CountryOfResidence pgtype.Text        `json:"country_of_residence"`
+	AvatarUrl          pgtype.Text        `json:"avatar_url"`
+	FavoriteCategories []string           `json:"favorite_categories"`
+	IsBlocked          pgtype.Bool        `json:"is_blocked"`
+	BlockedAt          pgtype.Timestamp   `json:"blocked_at"`
+	BlockReason        pgtype.Text        `json:"block_reason"`
+	EmailVerified      pgtype.Bool        `json:"email_verified"`
+	PhoneVerified      pgtype.Bool        `json:"phone_verified"`
+	TwoFactorEnabled   pgtype.Bool        `json:"two_factor_enabled"`
+	TwoFactorSecret    pgtype.Text        `json:"two_factor_secret"`
+	BackupCodes        []string           `json:"backup_codes"`
+	AuthVersion        int64              `json:"auth_version"`
+	LastTotpStep       int64              `json:"last_totp_step"`
+	PasswordChangedAt  pgtype.Timestamptz `json:"password_changed_at"`
 }
 
 type UserFavoritePlace struct {
 	UserID    pgtype.UUID      `json:"user_id"`
 	PlaceID   pgtype.UUID      `json:"place_id"`
 	CreatedAt pgtype.Timestamp `json:"created_at"`
+}
+
+type VerificationChallenge struct {
+	ID                 pgtype.UUID        `json:"id"`
+	UserID             pgtype.UUID        `json:"user_id"`
+	Channel            string             `json:"channel"`
+	Contact            string             `json:"contact"`
+	Purpose            string             `json:"purpose"`
+	CodeMac            []byte             `json:"code_mac"`
+	AttemptCount       int32              `json:"attempt_count"`
+	MaxAttempts        int32              `json:"max_attempts"`
+	Status             string             `json:"status"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
+	ConsumedAt         pgtype.Timestamptz `json:"consumed_at"`
+	ResetAuthVersion   pgtype.Int8        `json:"reset_auth_version"`
+	PhoneAuthVersion   pgtype.Int8        `json:"phone_auth_version"`
+	PhoneSessionID     pgtype.Text        `json:"phone_session_id"`
+	ContactAuthVersion pgtype.Int8        `json:"contact_auth_version"`
+	ContactSessionID   pgtype.Text        `json:"contact_session_id"`
 }

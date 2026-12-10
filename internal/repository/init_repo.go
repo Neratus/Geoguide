@@ -25,15 +25,16 @@ import (
 )
 
 type Repositories struct {
-	UserRepo      interfaces.UserRepository
-	SessionRepo   interfaces.SessionRepository
-	PlaceRepo     interfaces.PlaceRepository
-	CityRepo      interfaces.CityRepository
-	CountryRepo   interfaces.CountryRepository
-	TripRepo      interfaces.TripRepository
-	FavouriteRepo interfaces.FavouriteRepository
-	StaticRepo    interfaces.StaticPageRepository
-	MinioClient   *minio.Client
+	UserRepo         interfaces.UserRepository
+	VerificationRepo interfaces.VerificationRepository
+	SessionRepo      interfaces.SessionRepository
+	PlaceRepo        interfaces.PlaceRepository
+	CityRepo         interfaces.CityRepository
+	CountryRepo      interfaces.CountryRepository
+	TripRepo         interfaces.TripRepository
+	FavouriteRepo    interfaces.FavouriteRepository
+	StaticRepo       interfaces.StaticPageRepository
+	MinioClient      *minio.Client
 
 	PostgresDB       *sql.DB
 	CassandraSession *gocql.Session
@@ -127,9 +128,13 @@ func NewRepositories(cfg *config.Config) (*Repositories, error) {
 		return nil, fmt.Errorf("unsupported cache type: %s", cfg.Database.CacheType)
 	}
 
+	verificationRepo, _ :=
+		userRepo.(interfaces.VerificationRepository)
+
 	return &Repositories{
 		UserRepo:         userRepo,
 		SessionRepo:      sessionRepo,
+		VerificationRepo: verificationRepo,
 		PlaceRepo:        placeRepo,
 		CityRepo:         cityRepo,
 		CountryRepo:      countryRepo,

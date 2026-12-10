@@ -2,89 +2,63 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/Neratus/geoguide/internal/delivery/dto"
 	"github.com/Neratus/geoguide/internal/domain/interfaces"
-	"github.com/Neratus/geoguide/internal/pkg/jwt"
+	"github.com/Neratus/geoguide/internal/pkg/security"
 	usecase_errors "github.com/Neratus/geoguide/internal/usecase"
-	"github.com/pquerna/otp/totp"
-	"golang.org/x/crypto/bcrypt"
+	"github.com/Neratus/geoguide/internal/usecase/authsession"
 )
 
 type VerifyTwoFactorLoginUseCase struct {
-	userRepo    interfaces.UserRepository
-	sessionRepo interfaces.SessionRepository
-	logger      *slog.Logger
+	secondFactor *authsession.SecondFactor
+	limiter      interfaces.RateLimiter
+	rateKey      *security.AuthRateKey
+	logger       *slog.Logger
+	timing       security.AuthTiming
 }
 
-func NewVerifyTwoFactorLoginUseCase(
-	userRepo interfaces.UserRepository,
-	sessionRepo interfaces.SessionRepository,
-	logger *slog.Logger,
-) *VerifyTwoFactorLoginUseCase {
-	return &VerifyTwoFactorLoginUseCase{
-		userRepo:    userRepo,
-		sessionRepo: sessionRepo,
-		logger:      logger,
+func NewVerifyTwoFactorLoginUseCase(secondFactor *authsession.SecondFactor, limiter interfaces.RateLimiter, rateKey *security.AuthRateKey, logger *slog.Logger, timing ...security.AuthTiming) *VerifyTwoFactorLoginUseCase {
+	var authTiming security.AuthTiming
+	if len(timing) > 0 {
+		authTiming = timing[0]
 	}
+	return &VerifyTwoFactorLoginUseCase{timing: authTiming, secondFactor: secondFactor, limiter: limiter, rateKey: rateKey, logger: logger}
 }
 
+// Execute retains the old token-only contract.
 func (uc *VerifyTwoFactorLoginUseCase) Execute(ctx context.Context, req dto.VerifyTwoFactorRequest) (string, error) {
-	uc.logger.Info("verifying two factor login", "challenge_id", req.ChallengeID)
-	userID, err := uc.sessionRepo.GetUserIDByChallenge(ctx, req.ChallengeID)
-	if err != nil {
-		return "", usecase_errors.ErrInvalidTwoFactorCode
-	}
-
-	user, err := uc.userRepo.FindByID(ctx, userID)
-	if err != nil {
-		return "", err
-	}
-
-	valid := false
-	if totp.Validate(req.Code, user.GetTwoFactorSecret()) {
-		valid = true
-	} else if isBackupCodeValid(user.GetBackupCodes(), req.Code) {
-		valid = true
-		newBackups := removeUsedBackupCode(user.GetBackupCodes(), req.Code)
-		uc.userRepo.EnableTwoFactor(ctx, userID, user.GetTwoFactorSecret(), newBackups)
-	}
-
-	if !valid {
-		return "", usecase_errors.ErrInvalidTwoFactorCode
-	}
-
-	token, err := jwt.GenerateJWT(userID, user.GetRole())
-	if err != nil {
-		uc.logger.Error("failed to generate JWT", "error", err)
-		return "", err
-	}
-	if err := uc.sessionRepo.Set(ctx, token, userID, 24*time.Hour); err != nil {
-		return "", err
-	}
-
-	uc.sessionRepo.DeleteChallenge(ctx, req.ChallengeID)
-
-	return token, nil
+	tokens, err := uc.ExecuteSession(ctx, req)
+	return tokens.AccessToken, err
 }
 
-func isBackupCodeValid(hashedBackups []string, code string) bool {
-	for _, hc := range hashedBackups {
-		if err := bcrypt.CompareHashAndPassword([]byte(hc), []byte(code)); err == nil {
-			return true
-		}
+func (uc *VerifyTwoFactorLoginUseCase) ExecuteSession(ctx context.Context, req dto.VerifyTwoFactorRequest) (authsession.Tokens, error) {
+	result, err := uc.ExecuteResult(ctx, req)
+	if err == nil && result.PasswordChange != nil {
+		return authsession.Tokens{}, usecase_errors.ErrLoginUnavailable
 	}
-	return false
+	return result.Tokens, err
 }
 
-func removeUsedBackupCode(backups []string, usedCode string) []string {
-	newList := []string{}
-	for _, bc := range backups {
-		if bc != usedCode {
-			newList = append(newList, bc)
-		}
+func (uc *VerifyTwoFactorLoginUseCase) ExecuteResult(ctx context.Context, req dto.VerifyTwoFactorRequest) (authsession.AuthenticationResult, error) {
+	allowed, err := uc.limiter.Allow(ctx, uc.rateKey.Key("2fa-ip", security.LoginClientIP(ctx)), 30, uc.timing.LoginWindow())
+	if err != nil {
+		return authsession.AuthenticationResult{}, usecase_errors.ErrLoginUnavailable
 	}
-	return newList
+	if !allowed {
+		return authsession.AuthenticationResult{}, usecase_errors.ErrTooManyAttempts
+	}
+	result, err := uc.secondFactor.CompleteAuthentication(ctx, req.ChallengeID, req.Code)
+	switch {
+	case errors.Is(err, interfaces.ErrSecondFactorLimit), errors.Is(err, interfaces.ErrPasswordChangeLimit):
+		return authsession.AuthenticationResult{}, usecase_errors.ErrTooManyAttempts
+	case errors.Is(err, interfaces.ErrSecondFactorRejected), errors.Is(err, authsession.ErrUnauthorized), errors.Is(err, interfaces.ErrAuthSessionMissing), errors.Is(err, interfaces.ErrPasswordChangeProof):
+		return authsession.AuthenticationResult{}, usecase_errors.ErrInvalidTwoFactorCode
+	case err != nil:
+		uc.logger.Warn("second factor authentication unavailable")
+		return authsession.AuthenticationResult{}, usecase_errors.ErrLoginUnavailable
+	}
+	return result, nil
 }

@@ -15,7 +15,7 @@ export default function ModerateReviewsPage() {
             const data = await getPendingReviews({ limit: 50 });
             setReviews(data);
         } catch (err: any) {
-            console.error(err);
+            console.error("Request failed");
             setError(err.response?.data?.error || 'Failed to load pending reviews');
         } finally {
             setLoading(false);

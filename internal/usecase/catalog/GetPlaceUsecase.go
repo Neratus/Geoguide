@@ -57,6 +57,9 @@ func (uc *GetPlaceUseCase) Execute(ctx context.Context, req dto.GetPlaceRequest)
 
 	reviewResponses := make([]dto.ReviewResponse, 0, len(reviews))
 	for _, r := range reviews {
+		if !r.IsApproved() {
+			continue
+		}
 		username := ""
 		user, err := uc.userRepo.FindByID(ctx, r.GetUserID())
 		if err == nil && user != nil {

@@ -4,11 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Neratus/geoguide/internal/delivery/dto"
 	api "github.com/Neratus/geoguide/internal/delivery/gen/openapi"
+	"github.com/Neratus/geoguide/internal/delivery/middleware"
 	"github.com/Neratus/geoguide/internal/domain"
+	"github.com/Neratus/geoguide/internal/domain/interfaces"
 	config "github.com/Neratus/geoguide/internal/repository/config"
 	usecase_errors "github.com/Neratus/geoguide/internal/usecase"
 	"github.com/Neratus/geoguide/internal/usecase/admin"
@@ -25,16 +28,22 @@ import (
 )
 
 type Server struct {
-	registerUC          *auth.RegisterUserUseCase
-	verifyContactUC     *auth.VerifyContactUseCase
-	loginUC             *auth.LoginUseCase
-	logoutUC            *auth.LogoutUseCase
-	enable2FAUC         *auth.EnableTwoFactorUseCase
-	verify2FAUC         *auth.VerifyTwoFactorLoginUseCase
-	getUserProfileUC    *auth.GetUserProfileUseCase
-	updateUserProfileUC *auth.UpdateUserProfileUseCase
-	moderateUserUC      *auth.ModerateUserUsecase
-	uploadAvatarUC      *auth.UploadAvatarUseCase
+	authPolicy                                                 *SessionHTTPPolicy
+	refreshHandler, resendHandler, forgotHandler, resetHandler echo.HandlerFunc
+	passwordChangeUC                                           passwordChangeOperations
+	factorEnrollmentUC                                         *auth.FactorEnrollmentUseCase
+	phoneVerificationUC                                        *auth.PhoneVerificationUseCase
+	profileUsers                                               interfaces.UserRepository
+	registerUC                                                 *auth.RegisterUserUseCase
+	verifyContactUC                                            *auth.VerifyContactUseCase
+	loginUC                                                    *auth.LoginUseCase
+	logoutUC                                                   *auth.LogoutUseCase
+	enable2FAUC                                                *auth.EnableTwoFactorUseCase
+	verify2FAUC                                                *auth.VerifyTwoFactorLoginUseCase
+	getUserProfileUC                                           *auth.GetUserProfileUseCase
+	updateUserProfileUC                                        *auth.UpdateUserProfileUseCase
+	moderateUserUC                                             *auth.ModerateUserUsecase
+	uploadAvatarUC                                             *auth.UploadAvatarUseCase
 
 	getCountriesUC        *catalog.GetCountriesUseCase
 	getCountryUC          *catalog.GetCountryUseCase
@@ -165,176 +174,45 @@ func NewServer(
 }
 
 func (s *Server) RegisterUser(ctx echo.Context) error {
+	if err := prepareAuthJSON(ctx); err != nil {
+		return err
+	}
 	var req api.RegisterUserRequest
-	if err := ctx.Bind(&req); err != nil {
-		return respondError(ctx, http.StatusBadRequest, "invalid request body")
-	}
-
-	var birthDate *time.Time
-	if req.BirthDate != nil {
-		birthDate = &req.BirthDate.Time
-	}
-
-	domainReq := dto.RegisterUserRequest{
-		Username:           req.Username,
-		Email:              string(req.Email),
-		Password:           req.Password,
-		Phone:              derefString(req.Phone),
-		BirthDate:          birthDate,
-		CountryOfResidence: derefString(req.CountryOfResidence),
-	}
-
-	res, err := s.registerUC.Execute(ctx.Request().Context(), domainReq)
-	if err != nil {
-		return respondError(ctx, http.StatusBadRequest, err.Error())
-	}
-
-	var respID openapi_types.UUID
-	copy(respID[:], res.ID[:])
-
-	str := "Verification email sent"
-	resp := api.RegisterUserResponse{
-		Id:       &respID,
-		Username: &res.Username,
-		Email:    ptrEmail(req.Email),
-		Message:  &str,
-	}
-
-	return ctx.JSON(http.StatusCreated, resp)
-}
-
-func (s *Server) VerifyContact(ctx echo.Context) error {
-	var req api.VerifyContactRequest
-	if err := ctx.Bind(&req); err != nil {
-		return respondError(ctx, http.StatusBadRequest, "invalid request body")
-	}
-
-	domainReq := dto.VerifyContactRequest{
-		UserID:  domain.UserID(req.UserId),
-		Contact: req.Contact,
-		Code:    req.Code,
-	}
-
-	if err := s.verifyContactUC.Execute(ctx.Request().Context(), domainReq); err != nil {
-		fmt.Println(err)
-		return respondError(ctx, http.StatusBadRequest, err.Error())
-	}
-
-	return ctx.JSON(http.StatusOK, map[string]string{"message": "verified successfully"})
-}
-
-func (s *Server) Login(ctx echo.Context) error {
-	var req api.LoginUserRequest
-	if err := ctx.Bind(&req); err != nil {
-		return respondError(ctx, http.StatusBadRequest, "invalid request body")
-	}
-
-	ip := getClientIP(ctx.Request())
-	userAgent := ctx.Request().UserAgent()
-
-	domainReq := dto.LoginUserRequest{
-		Username: req.Username,
-		Password: req.Password,
-	}
-
-	res, err := s.loginUC.Execute(ctx.Request().Context(), domainReq, ip, userAgent)
-	if err != nil {
-		return respondError(ctx, http.StatusUnauthorized, err.Error())
-	}
-
-	var token *string
-	var challengeID *string
-	requiresTwoFactor := false
-
-	if res.Token != "" {
-		token = &res.Token
-	} else if res.RequiresTwoFactor {
-		requiresTwoFactor = true
-		challengeID = &res.ChallengeID
-	}
-	email := types.Email(res.Email)
-
-	resp := api.LoginUserResponse{
-		Id:                (*openapi_types.UUID)(&res.ID),
-		Username:          &res.Username,
-		Email:             &email,
-		Token:             token,
-		RequiresTwoFactor: &requiresTwoFactor,
-		ChallengeId:       challengeID,
-	}
-
-	return ctx.JSON(http.StatusOK, resp)
-}
-
-func (s *Server) Logout(ctx echo.Context) error {
-	authHeader := ctx.Request().Header.Get("Authorization")
-	if authHeader == "" {
-		return respondError(ctx, http.StatusUnauthorized, "missing authorization header")
-	}
-
-	parts := splitBearer(authHeader)
-	if parts == nil {
-		return respondError(ctx, http.StatusUnauthorized, "invalid authorization header format")
-	}
-
-	token := parts[1]
-	_, err := s.logoutUC.Execute(ctx.Request().Context(), dto.LogoutRequest{Token: token})
-	if err != nil {
-		return respondError(ctx, http.StatusInternalServerError, err.Error())
-	}
-
-	return ctx.NoContent(http.StatusNoContent)
-}
-
-func (s *Server) EnableTwoFactor(ctx echo.Context) error {
-	var req api.EnableTwoFactorRequest
-	if err := ctx.Bind(&req); err != nil {
-		return respondError(ctx, http.StatusBadRequest, "invalid request body")
-	}
-
-	userID, err := getUserID(ctx)
-	if err != nil {
+	if err := decodeAuthJSON(ctx, &req); err != nil {
 		return err
 	}
 
-	domainReq := dto.EnableTwoFactorRequest{
-		UserID: userID,
-		Secret: req.Secret,
-		Code:   req.Code,
-	}
+	domainReq := dto.RegisterUserRequest{Username: req.Username, Email: string(req.Email)}
 
-	backupCodes, err := s.enable2FAUC.VerifyAndEnable(ctx.Request().Context(), domainReq)
+	res, err := s.registerUC.Execute(ctx.Request().Context(), domainReq)
 	if err != nil {
-		return respondError(ctx, http.StatusBadRequest, err.Error())
+		return authHTTPError(ctx, err)
 	}
+	return registrationResponse(ctx, res)
+}
 
-	otpauthUri := ""
-	resp := api.EnableTwoFactorResponse{
-		BackupCodes: &backupCodes,
-		OtpauthUri:  &otpauthUri,
+func (s *Server) VerifyContact(ctx echo.Context) error {
+	return verifyEmailHTTP(ctx, s.verifyContactUC)
+}
+
+func (s *Server) Login(ctx echo.Context) error {
+	return loginHTTP(ctx, s.loginUC)
+}
+
+func (s *Server) Logout(ctx echo.Context) error {
+	return sessionLogoutHTTP(ctx, s.logoutUC)
+}
+
+// Deprecated: never accept a client-selected TOTP secret through this route.
+func (s *Server) EnableTwoFactor(ctx echo.Context) error {
+	if err := prepareAuthJSON(ctx); err != nil {
+		return err
 	}
-
-	return ctx.JSON(http.StatusOK, resp)
+	return authHTTPError(ctx, usecase_errors.ErrFactorManagementUnavailable)
 }
 
 func (s *Server) VerifyTwoFactor(ctx echo.Context) error {
-	var req api.VerifyTwoFactorRequest
-	if err := ctx.Bind(&req); err != nil {
-		return respondError(ctx, http.StatusBadRequest, "invalid request body")
-	}
-
-	domainReq := dto.VerifyTwoFactorRequest{
-		ChallengeID: req.ChallengeId,
-		Code:        req.Code,
-	}
-
-	token, err := s.verify2FAUC.Execute(ctx.Request().Context(), domainReq)
-	if err != nil {
-		return respondError(ctx, http.StatusUnauthorized, err.Error())
-	}
-
-	resp := api.TwoFactorResponse{Token: &token}
-	return ctx.JSON(http.StatusOK, resp)
+	return verifyTwoFactorHTTP(ctx, s.verify2FAUC)
 }
 
 func (s *Server) GetUserProfile(ctx echo.Context) error {
@@ -357,7 +235,7 @@ func (s *Server) GetUserProfile(ctx echo.Context) error {
 	}
 
 	registeredAt, _ := time.Parse(time.RFC3339, profile.RegisteredAt)
-	roleValue := api.GetUserProfileResponseRole(profile.Role)
+	roleValue := api.GetUserProfileResponseRole(strings.ToUpper(profile.Role))
 
 	email := types.Email(profile.Email)
 	resp := api.GetUserProfileResponse{
@@ -374,11 +252,11 @@ func (s *Server) GetUserProfile(ctx echo.Context) error {
 		Role:               &roleValue,
 	}
 
-	return ctx.JSON(http.StatusOK, resp)
+	return s.profileResponse(ctx, userID, resp)
 }
 
 func (s *Server) UpdateUserProfile(ctx echo.Context) error {
-	_, err := getUserID(ctx)
+	userID, err := getUserID(ctx)
 	if err != nil {
 		return err
 	}
@@ -438,10 +316,13 @@ func (s *Server) UpdateUserProfile(ctx echo.Context) error {
 		IsBlocked:          &updated.IsBlocked,
 	}
 
-	return ctx.JSON(http.StatusOK, resp)
+	return s.profileResponse(ctx, userID, resp)
 }
 
 func (s *Server) ModerateUser(ctx echo.Context) error {
+	if !getIsModerator(ctx) {
+		return respondError(ctx, http.StatusForbidden, "forbidden")
+	}
 	var req api.ModerateUserRequest
 	if err := ctx.Bind(&req); err != nil {
 		return respondError(ctx, http.StatusBadRequest, "invalid request body")
@@ -988,9 +869,16 @@ func (s *Server) UpdateTrip(ctx echo.Context, tripId openapi_types.UUID) error {
 }
 
 func (s *Server) DeleteTrip(ctx echo.Context, tripId openapi_types.UUID) error {
-	domainReq := dto.DeleteTripRequest{TripID: domain.TripID(tripId)}
+	uid, err := getUserID(ctx)
+	if err != nil {
+		return err
+	}
+	domainReq := dto.DeleteTripRequest{TripID: domain.TripID(tripId), UserID: uid}
 	if err := s.deleteTripUC.Execute(ctx.Request().Context(), domainReq); err != nil {
-		return respondError(ctx, http.StatusBadRequest, err.Error())
+		if errors.Is(err, usecase_errors.ErrTripNotFound) {
+			return respondError(ctx, http.StatusNotFound, "trip not found")
+		}
+		return respondError(ctx, http.StatusInternalServerError, "failed to delete trip")
 	}
 	return ctx.NoContent(http.StatusNoContent)
 }
@@ -1006,14 +894,14 @@ func (s *Server) AddPlaceToTrip(ctx echo.Context, tripId openapi_types.UUID) err
 		return err
 	}
 
-	dur := req.DurationMin
+	dur := derefIntWithDefault(req.DurationMin, 0)
 
 	domainReq := dto.AddPlaceToTripRequest{
 		TripID:      domain.TripID(tripId),
 		PlaceID:     domain.PlaceID(req.PlaceId),
 		DayNumber:   req.DayNumber,
 		ArrivalTime: req.ArrivalTime,
-		DurationMin: *dur,
+		DurationMin: dur,
 		Notes:       derefString(req.Notes),
 		UserID:      userID,
 	}
@@ -1038,7 +926,10 @@ func (s *Server) RemovePlaceFromTrip(ctx echo.Context, tripId openapi_types.UUID
 	}
 
 	if err := s.removePlaceUC.Execute(ctx.Request().Context(), domainReq); err != nil {
-		return respondError(ctx, http.StatusBadRequest, err.Error())
+		if errors.Is(err, usecase_errors.ErrTripNotFound) {
+			return respondError(ctx, http.StatusNotFound, "trip not found")
+		}
+		return respondError(ctx, http.StatusInternalServerError, "failed to remove place")
 	}
 
 	return ctx.NoContent(http.StatusNoContent)
@@ -1084,6 +975,9 @@ func (s *Server) CreateReview(ctx echo.Context, placeId openapi_types.UUID) erro
 
 func (s *Server) GetReviewsByPlace(ctx echo.Context, placeId openapi_types.UUID, params api.GetReviewsByPlaceParams) error {
 	onlyApproved := derefBoolWithDefault(params.OnlyApproved, true)
+	if !onlyApproved && !getIsModerator(ctx) {
+		return respondError(ctx, http.StatusForbidden, "forbidden")
+	}
 	limit := derefIntWithDefault(params.Limit, 20)
 	offset := derefIntWithDefault(params.Offset, 0)
 
@@ -1154,6 +1048,9 @@ func (s *Server) DeleteReview(ctx echo.Context, reviewId openapi_types.UUID) err
 }
 
 func (s *Server) ModerateReview(ctx echo.Context) error {
+	if !getIsModerator(ctx) {
+		return respondError(ctx, http.StatusForbidden, "forbidden")
+	}
 	var req api.ModerateReviewRequest
 	if err := ctx.Bind(&req); err != nil {
 		return respondError(ctx, http.StatusBadRequest, "invalid request body")
@@ -1239,6 +1136,9 @@ func (s *Server) GetStaticPage(ctx echo.Context, id openapi_types.UUID) error {
 
 // TODO: ассинхронная генерация
 func (s *Server) GenerateReport(ctx echo.Context) error {
+	if role, _ := ctx.Request().Context().Value(middleware.RoleKey).(string); role != domain.UserRoleAnalyst {
+		return respondError(ctx, http.StatusForbidden, "forbidden")
+	}
 	var req api.GenerateReportRequest
 	if err := ctx.Bind(&req); err != nil {
 		return respondError(ctx, http.StatusBadRequest, "invalid request body")
@@ -1278,6 +1178,9 @@ func (s *Server) GenerateReport(ctx echo.Context) error {
 
 // TODO: убрать заглушку
 func (s *Server) StreamReportStatus(ctx echo.Context, reportId openapi_types.UUID) error {
+	if role, _ := ctx.Request().Context().Value(middleware.RoleKey).(string); role != domain.UserRoleAnalyst {
+		return respondError(ctx, http.StatusForbidden, "forbidden")
+	}
 	ctx.Response().Header().Set("Content-Type", "text/event-stream")
 	ctx.Response().Header().Set("Cache-Control", "no-cache")
 	ctx.Response().Header().Set("Connection", "keep-alive")
@@ -1393,7 +1296,11 @@ func (s *Server) UploadAvatar(ctx echo.Context) error {
 		return err
 	}
 
+	ctx.Request().Body = http.MaxBytesReader(ctx.Response(), ctx.Request().Body, 6<<20)
 	file, err := ctx.FormFile("avatar")
+	if ctx.Request().MultipartForm != nil {
+		defer ctx.Request().MultipartForm.RemoveAll()
+	}
 	if err != nil {
 		return respondError(ctx, http.StatusBadRequest, "missing file")
 	}
@@ -1414,7 +1321,10 @@ func (s *Server) UploadAvatar(ctx echo.Context) error {
 
 	avatarURL, err := s.uploadAvatarUC.Execute(ctx.Request().Context(), userID, src, file.Size, file.Filename, contentType)
 	if err != nil {
-		return respondError(ctx, http.StatusInternalServerError, err.Error())
+		if errors.Is(err, usecase_errors.ErrInvalidImageType) {
+			return respondError(ctx, http.StatusBadRequest, "invalid avatar image or size")
+		}
+		return respondError(ctx, http.StatusInternalServerError, "avatar upload failed")
 	}
 
 	return ctx.JSON(http.StatusOK, map[string]string{"avatarUrl": avatarURL})
@@ -1492,4 +1402,15 @@ func buildPlaceResponses(places []dto.PlaceResponse) []api.PlaceResponse {
 		})
 	}
 	return resp
+}
+
+func (s *Server) profileResponse(ctx echo.Context, id domain.UserID, resp api.GetUserProfileResponse) error {
+	user, err := s.profileUsers.FindByID(ctx.Request().Context(), id)
+	if err != nil || user == nil {
+		return respondError(ctx, http.StatusServiceUnavailable, "profile temporarily unavailable")
+	}
+	emailVerified, phoneVerified, twoFactorEnabled := user.IsEmailVerified(), user.IsPhoneVerified(), user.IsTwoFactorEnabled()
+	role := api.GetUserProfileResponseRole(strings.ToUpper(user.GetRole()))
+	resp.EmailVerified, resp.PhoneVerified, resp.TwoFactorEnabled, resp.Role = &emailVerified, &phoneVerified, &twoFactorEnabled, &role
+	return ctx.JSON(http.StatusOK, resp)
 }

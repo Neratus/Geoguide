@@ -21,3 +21,10 @@ type TripRepository interface {
 
 	GetTripStatisticsReport(ctx context.Context, limit int, dateFrom, dateTo string) ([]domain.TripStatData, error)
 }
+
+// OwnedTripMutations allows the authoritative store to enforce ownership in the mutation itself.
+// A false result means the trip is absent or not owned by the caller.
+type OwnedTripMutations interface {
+	DeleteOwnedTrip(ctx context.Context, tripID domain.TripID, userID domain.UserID) (bool, error)
+	RemovePlaceFromOwnedTrip(ctx context.Context, tripID domain.TripID, userID domain.UserID, placeID domain.PlaceID) (bool, error)
+}

@@ -1,6 +1,10 @@
+import { getImageUrl } from "../utils/images";
+import { deploymentPath } from "../utils/deployment";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { updateProfile } from "../api/auth";
+import PhoneVerification from "../components/PhoneVerification";
 import apiClient from "../api/client";
 import type { ProfileResponse } from "../types/api";
 
@@ -15,7 +19,6 @@ export default function ProfilePage() {
         if (user) {
             setFormData({
                 username: user.username,
-                phone: user.phone,
                 birthDate: user.birthDate,
                 countryOfResidence: user.countryOfResidence,
                 favoriteCategories: user.favoriteCategories,
@@ -45,7 +48,7 @@ export default function ProfilePage() {
         setUploading(true);
         setMessage("");
         try {
-            await apiClient.post("api/v1/me/avatar", formData, {
+            await apiClient.post("/auth/avatar", formData, {
                 headers: { "Content-Type": "multipart/form-data" },
             });
             await refreshProfile();
@@ -73,7 +76,7 @@ export default function ProfilePage() {
                 <div className="space-y-4">
                     <div className="flex justify-center mb-4 relative">
                         <img
-                            src={user.avatarUrl || "/default-avatar.png"}
+                            src={getImageUrl(user.avatarUrl) || deploymentPath("/default-avatar.png")}
                             alt="Avatar"
                             className="w-24 h-24 rounded-full object-cover"
                         />
@@ -90,11 +93,15 @@ export default function ProfilePage() {
                     </div>
                     <div><span className="font-medium">Username:</span> {user.username}</div>
                     <div><span className="font-medium">Email:</span> {user.email}</div>
-                    <div><span className="font-medium">Phone:</span> {user.phone || "—"}</div>
+                    <div><span className="font-medium">Phone:</span> {user.phone || "—"} {user.phone && (user.phoneVerified ? "(verified)" : "(unverified)")}</div>
+                    <PhoneVerification key={`${user.id}:email:${user.email}`} kind="email" contact={user.email} />
+                    <PhoneVerification key={`${user.id}:phone:${user.phone}`} kind="phone" contact={user.phone || ""} />
                     <div><span className="font-medium">Country of residence:</span> {user.countryOfResidence || "—"}</div>
                     <div><span className="font-medium">Birth date:</span> {user.birthDate || "—"}</div>
                     <div><span className="font-medium">Registered at:</span> {new Date(user.registeredAt).toLocaleDateString()}</div>
                     <div><span className="font-medium">Role:</span> {user.role}</div>
+                    <Link to="/profile/security" className="text-primary block">Security settings</Link>
+                    <Link to="/profile/password" className="text-primary block">Change password</Link>
                     <button onClick={() => setEditing(true)} className="btn-primary">Edit Profile</button>
                 </div>
             ) : (
@@ -104,13 +111,6 @@ export default function ProfilePage() {
                         placeholder="Username"
                         value={formData.username || ""}
                         onChange={e => setFormData({ ...formData, username: e.target.value })}
-                        className="w-full"
-                    />
-                    <input
-                        type="text"
-                        placeholder="Phone"
-                        value={formData.phone || ""}
-                        onChange={e => setFormData({ ...formData, phone: e.target.value })}
                         className="w-full"
                     />
                     <input

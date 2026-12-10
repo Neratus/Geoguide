@@ -7,7 +7,7 @@ import (
 
 func TestE2E_DemoScenario(t *testing.T) {
 	env := startTestEnv(t)
-	WithUser(t, &env, TestUser, TestPassword, func(c *TestClient) {
+	WithUser(t, &env, TestUser, env.password, func(c *TestClient) {
 		t.Run("Step1_Login_Success", func(t *testing.T) {
 			if c.token == "" {
 				t.Fatal("token is empty after successful login")

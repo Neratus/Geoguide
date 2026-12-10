@@ -1,11 +1,8 @@
 export interface RegisterRequest {
     username: string;
     email: string;
-    password: string;
-    phone?: string;
-    birthDate?: string;
-    countryOfResidence?: string;
 }
+
 export interface RegisterResponse {
     id: string;
     username: string;
@@ -23,6 +20,7 @@ export interface LoginResponse {
     email: string;
     token?: string;
     requiresTwoFactor?: boolean;
+    secondFactorMethod?: "email" | "totp" | "sms";
     challengeId?: string;
 }
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { generateReport } from "../api/analytics";
-import type { ReportRequest, PopularPlace, UserActivity, TripStat } from "../types/api";
+import type { ReportRequest } from "../types/api";
 
 export default function AnalyticsPage() {
     const [reportType, setReportType] = useState<ReportRequest["reportType"]>("popular_places");
@@ -15,7 +15,6 @@ export default function AnalyticsPage() {
         setLoading(true);
         try {
             const data = await generateReport({ reportType, format, limit: 100 });
-            console.log("Received report:", data);
             setResult(data);
         } catch (err: any) {
             alert(err.response?.data?.error);

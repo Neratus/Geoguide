@@ -1,88 +1,45 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-
-const validateEmail = (email: string): string | null => {
-    const re = /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i;
-    if (!email) return "Email is required";
-    if (!re.test(email)) return "Invalid email format";
-    return null;
-};
-
-const validatePassword = (password: string): string | null => {
-    if (password.length < 8) return "Password must be at least 8 characters";
-    if (!/[A-Z]/.test(password)) return "Password must contain at least one uppercase letter";
-    if (!/[a-z]/.test(password)) return "Password must contain at least one lowercase letter";
-    if (!/[0-9]/.test(password)) return "Password must contain at least one number";
-    return null;
-};
-
+import { authError, verificationIssue } from "../utils/auth";
+import { useAuthSubmit } from "../utils/useAuthSubmit";
 
 export default function RegisterPage() {
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const { busy, error, run } = useAuthSubmit();
     const { register } = useAuth();
     const navigate = useNavigate();
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
-        setError("");
-        const emailError = validateEmail(email);
-        if (emailError) { setError(emailError); return; }
-
-        const passwordError = validatePassword(password);
-        if (passwordError) { setError(passwordError); return; }
-        try {
-            const result = await register({ username, email, password });
-            if (result?.id) {
-                navigate(`/verify?userId=${result.id}&contact=${encodeURIComponent(email)}`);
-            } else {
-                setSuccess("Registration successful! Please check your email for verification code.");
-                setTimeout(() => navigate("/login"), 3000);
+        void run(async () => {
+            if (!username.trim() || /[@\s\x00-\x1f\x7f]/u.test(username.trim())) throw new Error("Username cannot contain spaces, @ or control characters.");
+            let result;
+            try {
+                result = await register({ username: username.trim(), email: email.trim().toLowerCase() });
+            } catch (err) {
+                if (authError(err).code === "ACCOUNT_CONFLICT") throw new Error("Username or email is already in use. If you have an account or started registration earlier, recover access below.");
+                throw err;
             }
-        } catch (err: any) {
-            setError(err.response?.data?.error || "Registration failed");
-        }
+            const issue = verificationIssue(result);
+            if (!issue) throw new Error("Account created, but verification could not start. Recover access using your email.");
+            navigate("/verify", { state: issue, replace: true });
+        }, "Registration failed");
     };
 
-    return (
-        <div className="max-w-md mx-auto mt-10 p-6 border rounded shadow">
-            <h1 className="text-heading text-center">Register</h1>
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <input
-                    type="text"
-                    placeholder="Username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    required
-                    className="w-full"
-                />
-                <input
-                    type="email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    className="w-full"
-                />
-                <input
-                    type="password"
-                    placeholder="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="w-full"
-                />
-                {error && <div className="error-text">{error}</div>}
-                {success && <div className="text-green-600 text-sm">{success}</div>}
-                <button type="submit" className="btn-primary w-full">Register</button>
-            </form>
-            <p className="mt-4 text-center">
-                Already have an account? <Link to="/login" className="text-primary">Login</Link>
-            </p>
-        </div>
-    );
+    return <div className="max-w-md mx-auto mt-10 p-6 border rounded shadow">
+        <h1 className="text-heading text-center">Register</h1>
+        <p className="text-sm text-center mt-2 mb-4">Step 1 of 3</p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="block">Username<input type="text" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} maxLength={100} required disabled={busy} className="w-full" /></label>
+            <label className="block">Email<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} maxLength={254} required disabled={busy} className="w-full" /></label>
+            <p className="text-sm">We will email you a code. You will set your password after entering the code.</p>
+            {error && <div role="alert" className="error-text">{error}</div>}
+            <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? "Registering…" : "Register"}</button>
+        </form>
+        <p className="mt-4 text-center"><Link to="/login?recover=1" className="text-primary">Already started registration? Recover access</Link></p>
+        <p className="mt-4 text-center">Already have an account? <Link to="/login" className="text-primary">Login</Link></p>
+    </div>;
 }

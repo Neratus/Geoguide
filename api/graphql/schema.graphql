@@ -2,8 +2,8 @@
 # GeoGuide GraphQL API
 # ============================================================
 # Эндпоинт:      POST https://localhost:8080/api/v2/graphql
-# Playground:    GET  https://localhost:8080/api/v2/graphql
-# Subscriptions: WS   wss://localhost:8080/api/v2/graphql
+# Playground:    GET  /api/v2/playground
+# Subscriptions: не подключены к HTTP-транспорту в F01
 # Авторизация:   Authorization: Bearer <JWT>
 # ============================================================
 
@@ -87,13 +87,23 @@ type User {
   favoriteCategories: [String!]!
   isBlocked: Boolean!
   role: UserRole!
+  emailVerified: Boolean
+  phoneVerified: Boolean
+  twoFactorEnabled: Boolean
 }
 
 type LoginPayload {
+  requiresPasswordChange: Boolean
+  passwordChangeProof: String
+  expiresAt: DateTime
   user: User
   token: String
   requiresTwoFactor: Boolean!
   challengeId: String
+  # The server-selected method: email, sms or totp.
+  secondFactorMethod: String
+  accessExpiresAt: DateTime
+  sessionExpiresAt: DateTime
 }
 
 type TwoFactorSetup {
@@ -102,8 +112,80 @@ type TwoFactorSetup {
 }
 
 type AuthToken {
-  token: String!
+  token: String
+  accessExpiresAt: DateTime
+  sessionExpiresAt: DateTime
+  requiresPasswordChange: Boolean
+  passwordChangeProof: String
+  expiresAt: DateTime
 }
+
+type FactorEnrollmentPayload {
+  challengeId: UUID!
+  # The requested method: none, email, sms, totp or backup_codes (management only).
+  method: String!
+  expiresAt: DateTime!
+  setupUri: String
+  currentFactorMethod: String
+}
+
+type FactorStatus {
+  method: String!
+  totpRequired: Boolean!
+  phoneVerified: Boolean!
+}
+
+type FactorManagementResult {
+  completed: Boolean!
+  backupCodes: [String!]
+  enrollment: FactorEnrollmentPayload
+}
+
+type FactorEnrollmentResult {
+  backupCodes: [String!]!
+}
+
+type PasswordChangeContinuation {
+  requiresTwoFactor: Boolean!
+  challengeId: String
+  # The server-selected method: email, sms or totp.
+  secondFactorMethod: String
+  passwordChangeProof: String
+  expiresAt: DateTime
+}
+
+type RegistrationPayload {
+  id: UUID!
+  username: String!
+  email: Email!
+  message: String!
+  verificationId: UUID!
+  expiresAt: DateTime!
+  resendAfter: DateTime!
+  emailVerified: Boolean!
+  deliveryStatus: String!
+}
+
+type VerificationIssuePayload {
+  verificationId: UUID!
+  expiresAt: DateTime!
+  resendAfter: DateTime!
+  deliveryStatus: String!
+}
+
+type ContactChangeStartPayload {
+  requiresCurrentFactor: Boolean!
+  challengeId: UUID
+  currentFactorMethod: String
+  expiresAt: DateTime
+  verification: VerificationIssuePayload
+}
+
+type PasswordForgotPayload {
+  verificationId: UUID!
+  message: String!
+}
+
 
 type Country {
   id: UUID!
@@ -289,25 +371,21 @@ type Report {
 input RegisterUserInput {
   username: String!
   email: Email!
-  password: String!
-  phone: String
-  birthDate: Date
-  countryOfResidence: String
 }
 
 input VerifyContactInput {
-  userId: UUID!
-  contact: String!
+  verificationId: UUID!
   code: String!
+  newPassword: String!
 }
 
 input LoginInput {
-  username: String!
+  identifier: String
+  username: String
   password: String!
 }
 
 input EnableTwoFactorInput {
-  userId: UUID!
   secret: String!
   code: String!
 }
@@ -386,6 +464,7 @@ input PaginationInput {
 
 type Query {
   me: User!
+  factorStatus: FactorStatus!
 
   countries(search: String, pagination: PaginationInput): [Country!]!
   country(id: UUID!): CountryDetails
@@ -430,13 +509,27 @@ type Query {
 }
 
 type Mutation {
-  registerUser(input: RegisterUserInput!): User!
+  registerUser(input: RegisterUserInput!): RegistrationPayload!
   verifyContact(input: VerifyContactInput!): OperationResult!
+  resendVerification(verificationId: UUID!): VerificationIssuePayload!
+  forgotPassword(email: Email!): PasswordForgotPayload!
+  resetPassword(verificationId: UUID!, code: String!, newPassword: String!): OperationResult!
   login(input: LoginInput!): LoginPayload!
   logout: OperationResult!
-  enableTwoFactor(input: EnableTwoFactorInput!): TwoFactorSetup!
+  enableTwoFactor(input: EnableTwoFactorInput!): TwoFactorSetup! @deprecated(reason: "Legacy client-selected secret enrollment is disabled")
+  startPasswordChange(currentPassword: String!): PasswordChangeContinuation!
+  verifyPasswordChangeFactor(input: VerifyTwoFactorInput!): PasswordChangeContinuation!
+  completePasswordChange(passwordChangeProof: String!, newPassword: String!): OperationResult!
   verifyTwoFactor(input: VerifyTwoFactorInput!): AuthToken!
 
+  startFactorEnrollment(currentPassword: String!, method: String!): FactorEnrollmentPayload!
+  verifyCurrentFactor(challengeId: UUID!, method: String!, code: String!): FactorManagementResult!
+  completeFactorEnrollment(challengeId: UUID!, code: String!): FactorEnrollmentResult!
+  startContactChange(kind: String!, contact: String!, currentPassword: String!): ContactChangeStartPayload!
+  verifyContactChangeCurrent(kind: String!, contact: String!, challengeId: UUID!, code: String!): VerificationIssuePayload!
+  completeContactChange(verificationId: UUID!, code: String!): OperationResult!
+  startPhoneVerification(phone: String!): VerificationIssuePayload! @deprecated(reason: "Use startContactChange")
+  verifyPhone(verificationId: UUID!, code: String!): OperationResult! @deprecated(reason: "Use completeContactChange")
   updateUserProfile(input: UpdateUserProfileInput!): User!
 
   moderateUser(input: ModerateUserInput!): User!

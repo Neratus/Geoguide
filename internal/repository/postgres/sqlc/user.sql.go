@@ -73,10 +73,7 @@ func (q *Queries) EnableTwoFactor(ctx context.Context, arg EnableTwoFactorParams
 }
 
 const findAllUsers = `-- name: FindAllUsers :many
-SELECT "id", "role", "username", "email", "password_hash", "phone", "registered_at", "birth_date",
-       "country_of_residence", "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled", "two_factor_secret", "backup_codes"
+SELECT id, role, username, email, password_hash, phone, registered_at, birth_date, country_of_residence, avatar_url, favorite_categories, is_blocked, blocked_at, block_reason, email_verified, phone_verified, two_factor_enabled, two_factor_secret, backup_codes, auth_version, last_totp_step, password_changed_at
 FROM "User"
 WHERE ($1::text = '' OR username ILIKE '%' || $1 || '%' OR email ILIKE '%' || $1 || '%')
 ORDER BY registered_at DESC
@@ -118,6 +115,9 @@ func (q *Queries) FindAllUsers(ctx context.Context, arg FindAllUsersParams) ([]U
 			&i.TwoFactorEnabled,
 			&i.TwoFactorSecret,
 			&i.BackupCodes,
+			&i.AuthVersion,
+			&i.LastTotpStep,
+			&i.PasswordChangedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -130,19 +130,14 @@ func (q *Queries) FindAllUsers(ctx context.Context, arg FindAllUsersParams) ([]U
 }
 
 const findUserByEmail = `-- name: FindUserByEmail :one
-SELECT "id", "role", "username", "email", "password_hash",
-       "phone", "registered_at", "birth_date", "country_of_residence",
-       "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled",
-       "two_factor_secret", "backup_codes"
+SELECT id, role, username, email, password_hash, phone, registered_at, birth_date, country_of_residence, avatar_url, favorite_categories, is_blocked, blocked_at, block_reason, email_verified, phone_verified, two_factor_enabled, two_factor_secret, backup_codes, auth_version, last_totp_step, password_changed_at
 FROM "User"
-WHERE "email" = $1
+WHERE lower(btrim("email")) = lower(btrim($1::text))
 LIMIT 1
 `
 
-func (q *Queries) FindUserByEmail(ctx context.Context, email string) (User, error) {
-	row := q.db.QueryRow(ctx, findUserByEmail, email)
+func (q *Queries) FindUserByEmail(ctx context.Context, dollar_1 string) (User, error) {
+	row := q.db.QueryRow(ctx, findUserByEmail, dollar_1)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -164,17 +159,15 @@ func (q *Queries) FindUserByEmail(ctx context.Context, email string) (User, erro
 		&i.TwoFactorEnabled,
 		&i.TwoFactorSecret,
 		&i.BackupCodes,
+		&i.AuthVersion,
+		&i.LastTotpStep,
+		&i.PasswordChangedAt,
 	)
 	return i, err
 }
 
 const findUserByID = `-- name: FindUserByID :one
-SELECT "id", "role", "username", "email", "password_hash",
-       "phone", "registered_at", "birth_date", "country_of_residence",
-       "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled",
-       "two_factor_secret", "backup_codes"
+SELECT id, role, username, email, password_hash, phone, registered_at, birth_date, country_of_residence, avatar_url, favorite_categories, is_blocked, blocked_at, block_reason, email_verified, phone_verified, two_factor_enabled, two_factor_secret, backup_codes, auth_version, last_totp_step, password_changed_at
 FROM "User"
 WHERE "id" = $1
 LIMIT 1
@@ -203,17 +196,15 @@ func (q *Queries) FindUserByID(ctx context.Context, id pgtype.UUID) (User, error
 		&i.TwoFactorEnabled,
 		&i.TwoFactorSecret,
 		&i.BackupCodes,
+		&i.AuthVersion,
+		&i.LastTotpStep,
+		&i.PasswordChangedAt,
 	)
 	return i, err
 }
 
 const findUserByUsername = `-- name: FindUserByUsername :one
-SELECT "id", "role", "username", "email", "password_hash",
-       "phone", "registered_at", "birth_date", "country_of_residence",
-       "avatar_url", "favorite_categories",
-       "is_blocked", "blocked_at", "block_reason",
-       "email_verified", "phone_verified", "two_factor_enabled",
-       "two_factor_secret", "backup_codes"
+SELECT id, role, username, email, password_hash, phone, registered_at, birth_date, country_of_residence, avatar_url, favorite_categories, is_blocked, blocked_at, block_reason, email_verified, phone_verified, two_factor_enabled, two_factor_secret, backup_codes, auth_version, last_totp_step, password_changed_at
 FROM "User"
 WHERE "username" = $1
 LIMIT 1
@@ -242,6 +233,9 @@ func (q *Queries) FindUserByUsername(ctx context.Context, username string) (User
 		&i.TwoFactorEnabled,
 		&i.TwoFactorSecret,
 		&i.BackupCodes,
+		&i.AuthVersion,
+		&i.LastTotpStep,
+		&i.PasswordChangedAt,
 	)
 	return i, err
 }
@@ -418,6 +412,7 @@ SET
     "email" = $4,
     "password_hash" = $5,
     "phone" = $6,
+    "phone_verified" = CASE WHEN "phone" IS DISTINCT FROM $6::varchar THEN false ELSE "phone_verified" END,
     "birth_date" = $7,
     "country_of_residence" = $8,
     "avatar_url" = $9,

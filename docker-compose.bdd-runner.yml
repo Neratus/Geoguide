@@ -1,0 +1,34 @@
+# Overlay for check-bdd.py --godog FEATURE; never start independently.
+services:
+  runner:
+    image: golang:1.26-alpine
+    user: "${BDD_UID:?use check-bdd.py}:${BDD_GID:?use check-bdd.py}"
+    environment:
+      BDD_RUN_ID: ${BDD_RUN_ID:?use check-bdd.py}
+      BDD_DB_NAME: geoguide_tiopo_bdd
+      BDD_DB_PASSWORD: ${BDD_DB_PASSWORD:?use check-bdd.py}
+      BDD_FEATURE: ${BDD_FEATURE:?select feature}
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      HOME: /tmp/authbdd-home
+      GOCACHE: /tmp/go-build
+      GOMODCACHE: /tmp/go-mod
+      GOPATH: /tmp/go
+    volumes:
+      - ./internal/e2e/auth:/source:ro
+      - ${BDD_RUNTIME:?use check-bdd.py}/report:/report
+    working_dir: /tmp
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        mkdir /tmp/authbdd
+        cp -R /source/. /tmp/authbdd/
+        cd /tmp/authbdd
+        case "$$BDD_FEATURE" in
+          journey) test_pattern='^TestAuthJourney$$' ;;
+          *) test_pattern='^TestAuthBDD$$' ;;
+        esac
+        test -s go.sum || { echo 'Missing BDD go.sum; prepare dependency lock first'; exit 1; }
+        go mod verify
+        go test -mod=readonly -tags=bdd -run "$$test_pattern" -count=1 -timeout=20m -json .

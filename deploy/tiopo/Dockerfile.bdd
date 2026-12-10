@@ -1,0 +1,21 @@
+FROM golang:1.26-alpine AS builder
+RUN apk add --no-cache git build-base openssl-dev pkgconf
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+# Match CI build tags: the disposable BDD stand uses PostgreSQL and Redis.
+RUN CGO_ENABLED=1 GOOS=linux go build -tags=go_tarantool_ssl_disable -trimpath -ldflags='-s -w' -o /out/geoguide_api ./cmd/api
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates tzdata wget openssl libc6-compat
+WORKDIR /app
+COPY --from=builder /out/geoguide_api ./geoguide_api
+COPY config/domain_config.yaml ./config/domain_config.yaml
+COPY migrations ./migrations
+COPY migrations_cassandra ./migrations_cassandra
+COPY templates/email ./templates/email
+COPY api ./api
+ENTRYPOINT ["./geoguide_api"]
+CMD ["-config", "config/bdd.yaml", "-mode=serve"]

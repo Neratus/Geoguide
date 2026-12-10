@@ -17,6 +17,7 @@ type Querier interface {
 	// =============================================
 	AddTripPlace(ctx context.Context, arg AddTripPlaceParams) (pgtype.UUID, error)
 	BlockUser(ctx context.Context, arg BlockUserParams) error
+	CancelVerificationNotification(ctx context.Context, challengeID pgtype.UUID) error
 	DeleteCity(ctx context.Context, id pgtype.UUID) error
 	DeleteCountry(ctx context.Context, id pgtype.UUID) error
 	DeleteDistrict(ctx context.Context, id pgtype.UUID) error
@@ -53,16 +54,25 @@ type Querier interface {
 	FindTransportNodesByCity(ctx context.Context, cityID pgtype.UUID) ([]TransportNode, error)
 	FindTripByID(ctx context.Context, id pgtype.UUID) (Trip, error)
 	FindTripsByUser(ctx context.Context, userID pgtype.UUID) ([]Trip, error)
-	FindUserByEmail(ctx context.Context, email string) (User, error)
+	FindUserByEmail(ctx context.Context, dollar_1 string) (User, error)
 	FindUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 	FindUserByUsername(ctx context.Context, username string) (User, error)
+	FinishVerificationChallenge(ctx context.Context, arg FinishVerificationChallengeParams) (int64, error)
 	GetCountries(ctx context.Context) ([]Country, error)
+	GetEmailVerificationStats(ctx context.Context, arg GetEmailVerificationStatsParams) (GetEmailVerificationStatsRow, error)
 	GetFavoritesByUser(ctx context.Context, arg GetFavoritesByUserParams) ([]GetFavoritesByUserRow, error)
+	GetLatestEmailChallenge(ctx context.Context, userID pgtype.UUID) (VerificationChallenge, error)
 	GetPopularPlacesReport(ctx context.Context, limit int32) ([]GetPopularPlacesReportRow, error)
 	GetTripPlaces(ctx context.Context, tripID pgtype.UUID) ([]TripPlace, error)
 	GetTripStatisticsReport(ctx context.Context, arg GetTripStatisticsReportParams) ([]GetTripStatisticsReportRow, error)
 	GetUserActivityReport(ctx context.Context, arg GetUserActivityReportParams) ([]GetUserActivityReportRow, error)
+	GetVerificationChallenge(ctx context.Context, id pgtype.UUID) (VerificationChallenge, error)
+	InsertVerificationChallenge(ctx context.Context, arg InsertVerificationChallengeParams) error
+	InsertVerificationNotification(ctx context.Context, arg InsertVerificationNotificationParams) error
+	LockVerificationUser(ctx context.Context, userID pgtype.UUID) (LockVerificationUserRow, error)
+	MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVerifiedParams) (int64, error)
 	ModerateReview(ctx context.Context, arg ModerateReviewParams) error
+	RecordVerificationFailure(ctx context.Context, id pgtype.UUID) (int64, error)
 	RemoveFavorite(ctx context.Context, arg RemoveFavoriteParams) error
 	RemoveTripPlace(ctx context.Context, arg RemoveTripPlaceParams) error
 	SaveCity(ctx context.Context, arg SaveCityParams) (pgtype.UUID, error)

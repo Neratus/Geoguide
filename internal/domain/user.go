@@ -3,7 +3,6 @@ package domain
 import (
 	"fmt"
 	"math/rand"
-	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -129,22 +128,24 @@ func NewUser(
 	birthDate *time.Time,
 	countryOfResidence string,
 	role string) (*User, error) {
-	username = strings.TrimSpace(username)
-	if username == "" {
-		return nil, ErrEmptyUsername
+	var err error
+
+	username, err = NormalizeUsername(username)
+	if err != nil {
+		return nil, err
 	}
+
 	if len(username) > GetConfig().MaxUsernameLength {
 		return nil, ErrUsernameTooLong
 	}
-	email = strings.TrimSpace(email)
-	if email == "" {
-		return nil, ErrEmptyEmail
+
+	email, err = NormalizeEmail(email)
+	if err != nil {
+		return nil, err
 	}
+
 	if len(email) > GetConfig().MaxEmailLength {
 		return nil, ErrEmailTooLong
-	}
-	if !strings.Contains(email, "@") {
-		return nil, ErrInvalidEmailFormat
 	}
 	if passwordHash == "" {
 		return nil, ErrEmptyPasswordHash

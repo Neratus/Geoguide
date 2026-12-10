@@ -1,5 +1,5 @@
 import apiClient from "./client";
-import type { Trip, TripDetail, TripPlace } from "../types/api";
+import type { Trip, TripDetail } from "../types/api";
 
 export const createTrip = (data: { title: string; startDate: string; endDate: string; budget?: number; notes?: string }) =>
     apiClient.post<Trip>("/trips", data);

@@ -195,7 +195,7 @@ func TestDeleteTripUseCase(t *testing.T) {
 		trip, _ := domain.NewTrip(tripID, "Тест", time.Now(), time.Now().Add(24*time.Hour), 1000, "DRAFT", "", domain.UserID(uuid.New()), domain.ImageID{})
 		mockRepo.Trips[tripID] = trip
 
-		req := dto.DeleteTripRequest{TripID: tripID}
+		req := dto.DeleteTripRequest{TripID: tripID, UserID: trip.GetUserID()}
 		err := uc.Execute(ctx, req)
 
 		require.NoError(t, err)
@@ -209,4 +209,31 @@ func TestDeleteTripUseCase(t *testing.T) {
 
 		require.Error(t, err)
 	})
+}
+
+func TestTripMutationOwnership(t *testing.T) {
+	ctx := context.Background()
+	repo := mocks.NewMockTripRepository()
+	owner, other := uuid.New(), uuid.New()
+	tripID, placeID := uuid.New(), uuid.New()
+	trip, err := domain.NewTrip(tripID, "Ownership test", time.Now(), time.Now().Add(24*time.Hour), 1000, "DRAFT", "", owner, domain.ImageID{})
+	require.NoError(t, err)
+	repo.Trips[tripID] = trip
+	require.NoError(t, repo.AddPlace(ctx, tripID, placeID, 1, nil, 60, ""))
+	remove := NewRemovePlaceFromTripUseCase(repo, newTestLogger())
+	deleteTrip := NewDeleteTripUseCase(repo, newTestLogger())
+	for _, actor := range []domain.UserID{other, uuid.Nil} {
+		require.ErrorIs(t, remove.Execute(ctx, dto.RemovePlaceFromTripRequest{TripID: tripID, PlaceID: placeID, UserID: actor}), usecase_errors.ErrTripNotFound)
+		require.ErrorIs(t, deleteTrip.Execute(ctx, dto.DeleteTripRequest{TripID: tripID, UserID: actor}), usecase_errors.ErrTripNotFound)
+	}
+	places, err := repo.GetPlaces(ctx, tripID)
+	require.NoError(t, err)
+	require.Len(t, places, 1)
+	require.NoError(t, remove.Execute(ctx, dto.RemovePlaceFromTripRequest{TripID: tripID, PlaceID: placeID, UserID: owner}))
+	places, err = repo.GetPlaces(ctx, tripID)
+	require.NoError(t, err)
+	require.Empty(t, places)
+	require.NoError(t, deleteTrip.Execute(ctx, dto.DeleteTripRequest{TripID: tripID, UserID: owner}))
+	_, err = repo.FindByID(ctx, tripID)
+	require.Error(t, err)
 }

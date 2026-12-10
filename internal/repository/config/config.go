@@ -73,7 +73,10 @@ type MinioConfig struct {
 }
 
 type AuthConfig struct {
-	JWTSecret string `mapstructure:"jwt_secret"`
+	JWTSecret           string `mapstructure:"jwt_secret"`
+	OTPHMACKey          string `mapstructure:"otp_hmac_key"`
+	OutboxEncryptionKey string `mapstructure:"outbox_encryption_key"`
+	RateLimitKey        string `mapstructure:"rate_limit_key"`
 }
 
 type LoggingConfig struct {
@@ -90,6 +93,8 @@ type SMTPConfig struct {
 	From        string `mapstructure:"from"`
 	Password    string `mapstructure:"password"`
 	TemplateDir string `mapstructure:"template_dir"`
+	Username    string `mapstructure:"username"`
+	TLSMode     string `mapstructure:"tls_mode"`
 }
 
 type CLIConfig struct {
@@ -151,6 +156,32 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.Database.Minio.Endpoint = normalizeMinioEndpoint(cfg.Database.Minio.Endpoint)
+
+	for _, field := range []struct {
+		name   string
+		target *string
+	}{
+		{"GEOGUIDE_AUTH_OTP_HMAC_KEY", &cfg.Database.Auth.OTPHMACKey},
+		{"GEOGUIDE_AUTH_OUTBOX_ENCRYPTION_KEY", &cfg.Database.Auth.OutboxEncryptionKey},
+		{"GEOGUIDE_AUTH_RATE_LIMIT_KEY", &cfg.Database.Auth.RateLimitKey},
+		{"GEOGUIDE_DATABASE_AUTH_JWT_SECRET", &cfg.Database.Auth.JWTSecret},
+		{"GEOGUIDE_SMTP_HOST", &cfg.SMTP.Host},
+		{"GEOGUIDE_SMTP_FROM", &cfg.SMTP.From},
+		{"GEOGUIDE_SMTP_USERNAME", &cfg.SMTP.Username},
+		{"GEOGUIDE_SMTP_PASSWORD", &cfg.SMTP.Password},
+		{"GEOGUIDE_SMTP_TLS_MODE", &cfg.SMTP.TLSMode},
+	} {
+		if value, ok := os.LookupEnv(field.name); ok {
+			*field.target = value
+		}
+	}
+	if value, ok := os.LookupEnv("GEOGUIDE_SMTP_PORT"); ok {
+		port, err := strconv.Atoi(value)
+		if err != nil || port < 1 || port > 65535 {
+			return nil, fmt.Errorf("invalid GEOGUIDE_SMTP_PORT")
+		}
+		cfg.SMTP.Port = port
+	}
 
 	return &cfg, nil
 }

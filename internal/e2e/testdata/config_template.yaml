@@ -21,7 +21,7 @@ database:
     db: 0
 
   auth:
-    jwt_secret: "e2e-test-secret-key-12345"
+    jwt_secret: "{{.JWTSecret}}"
 
   minio:
     endpoint: "{{.Endpoint}}"

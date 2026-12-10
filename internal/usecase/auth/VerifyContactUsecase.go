@@ -2,63 +2,56 @@ package auth
 
 import (
 	"context"
-	"log/slog"
-	"strings"
+	"errors"
+	"time"
 
 	"github.com/Neratus/geoguide/internal/delivery/dto"
 	"github.com/Neratus/geoguide/internal/domain/interfaces"
+	"github.com/Neratus/geoguide/internal/pkg/security"
 	usecase_errors "github.com/Neratus/geoguide/internal/usecase"
+	"github.com/google/uuid"
 )
 
 type VerifyContactUseCase struct {
-	userRepo    interfaces.UserRepository
-	sessionRepo interfaces.SessionRepository
-	notifier    interfaces.Notifier
-	taskQueue   interfaces.TaskQueue
-	logger      *slog.Logger
+	verification *VerificationService
+	rateLimiter  interfaces.RateLimiter
+	rateKey      *security.AuthRateKey
 }
 
-func NewVerifyContactUseCase(
-	userRepo interfaces.UserRepository,
-	sessionRepo interfaces.SessionRepository,
-	notifier interfaces.Notifier,
-	taskQueue interfaces.TaskQueue,
-	logger *slog.Logger,
-) *VerifyContactUseCase {
-	return &VerifyContactUseCase{
-		userRepo:    userRepo,
-		sessionRepo: sessionRepo,
-		notifier:    notifier,
-		taskQueue:   taskQueue,
-		logger:      logger,
-	}
+func NewVerifyContactUseCase(verification *VerificationService, rateLimiter interfaces.RateLimiter, rateKey *security.AuthRateKey) *VerifyContactUseCase {
+	return &VerifyContactUseCase{verification: verification, rateLimiter: rateLimiter, rateKey: rateKey}
 }
 
 func (uc *VerifyContactUseCase) Execute(ctx context.Context, req dto.VerifyContactRequest) error {
-	uc.logger.Error("verifying contact", "user_id", req.UserID, "contact", req.Contact)
-	var purpose string
-	if strings.Contains(req.Contact, "@") {
-		purpose = "email_verification"
-	} else {
-		purpose = "phone_verification"
+	ipAllowed, err := uc.rateLimiter.Allow(ctx, uc.rateKey.Key("verify-ip", security.LoginClientIP(ctx)), 30, 15*time.Minute)
+	if err != nil {
+		return usecase_errors.ErrVerificationUnavailable
 	}
-
-	ok, err := uc.sessionRepo.Validate_code(ctx, req.UserID, req.Contact, purpose, req.Code)
-	if err != nil || !ok {
+	if !ipAllowed {
+		return usecase_errors.ErrTooManyAttempts
+	}
+	if req.VerificationID == uuid.Nil {
 		return usecase_errors.ErrInvalidVerificationCode
 	}
+	identifier := req.VerificationID.String()
+	allowed, err := uc.rateLimiter.Allow(ctx, uc.rateKey.Key("verify", identifier), 20, time.Minute)
+	if err != nil {
+		return usecase_errors.ErrVerificationUnavailable
+	}
+	if !allowed {
+		return usecase_errors.ErrTooManyAttempts
+	}
+	return publicVerificationError(uc.verification.VerifyEmail(ctx, req.VerificationID, req.Code, req.NewPassword))
+}
 
-	if purpose == "email_verification" {
-		err = uc.userRepo.UpdateEmailVerified(ctx, req.UserID, true)
-	} else {
-		err = uc.userRepo.UpdatePhoneVerified(ctx, req.UserID, true)
+func publicVerificationError(err error) error {
+	if err == nil {
+		return nil
 	}
-	if err != nil {
-		return err
+	for _, known := range []error{usecase_errors.ErrInvalidRegistration, usecase_errors.ErrInvalidVerificationCode, usecase_errors.ErrVerificationExpired, usecase_errors.ErrVerificationCooldown, usecase_errors.ErrTooManyAttempts} {
+		if errors.Is(err, known) {
+			return known
+		}
 	}
-	err = uc.sessionRepo.Delete_code(ctx, req.UserID, req.Contact, purpose)
-	if err != nil {
-		return err
-	}
-	return nil
+	return usecase_errors.ErrVerificationUnavailable
 }
