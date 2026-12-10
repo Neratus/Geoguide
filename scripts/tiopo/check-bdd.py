@@ -19,6 +19,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from bdd_reports import FEATURES, read_bdd, read_journey, write_junit
+from stand_runtime import write_s3_config, seaweed_diagnostics
 
 ROOT = Path(__file__).resolve().parents[2]
 API = 'http://127.0.0.1:18095'
@@ -52,10 +53,10 @@ def runtime(directory):
     }
     storage = {'identities': [{'name': 'bdd', 'credentials': [{'accessKey': access, 'secretKey': secret}],
                                'actions': ['Admin', 'Read', 'Write', 'List', 'Tagging']}]}
-    for name, body in [('bdd.yaml', config), ('s3.json', storage)]:
-        # JSON is a valid subset of YAML. Never write these files inside the repository.
-        with os.fdopen(os.open(directory / name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'w') as stream:
-            json.dump(body, stream)
+    # JSON is a valid subset of YAML. Never write these files inside the repository.
+    with os.fdopen(os.open(directory / 'bdd.yaml', os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'w') as stream:
+        json.dump(config, stream)
+    write_s3_config(directory / 's3.json', storage)
     return values
 
 
@@ -257,6 +258,7 @@ def main():
             else:
                 smoke()
         except (Exception, KeyboardInterrupt):
+            seaweed_diagnostics(cmd, env, ROOT)
             try:
                 compose('ps', '-a', timeout=20)
                 logs = subprocess.run(cmd + ['logs', '--no-color', '--tail', '100', 'api'],

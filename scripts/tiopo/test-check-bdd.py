@@ -1,4 +1,8 @@
 import base64
+import contextlib
+import io
+import subprocess
+from stand_runtime import write_s3_config, seaweed_diagnostics
 import importlib.util
 import http.cookiejar
 import urllib.request
@@ -30,7 +34,34 @@ class StandTests(unittest.TestCase):
             self.assertEqual(config['database']['minio']['secret_key'], s3['identities'][0]['credentials'][0]['secretKey'])
             self.assertEqual(config['smtp']['host'], 'mailhog')
             self.assertEqual((path / 'bdd.yaml').stat().st_mode & 0o777, 0o600)
-            self.assertEqual((path / 's3.json').stat().st_mode & 0o777, 0o600)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((path / 's3.json').stat().st_mode & 0o777, 0o644)
+
+    def test_s3_config_refuses_nonprivate_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            path.chmod(0o755)
+            try:
+                with self.assertRaisesRegex(RuntimeError, '0700'):
+                    write_s3_config(path / 's3.json', {})
+                self.assertFalse((path / 's3.json').exists())
+            finally:
+                path.chmod(0o700)
+
+    def test_seaweed_diagnostics_never_print_raw_credentials(self):
+        out = io.StringIO()
+        result = subprocess.CompletedProcess([], 0, stdout='permission denied secret-example', stderr='other-secret')
+        with patch('stand_runtime.subprocess.run', return_value=result) as run, contextlib.redirect_stdout(out):
+            seaweed_diagnostics(['docker', 'compose'], {}, Path('.'))
+        self.assertIn('permission denied', out.getvalue())
+        self.assertNotIn('secret', out.getvalue())
+        self.assertEqual(run.call_args.args[0][-1], 'seaweedfs')
+
+    def test_seaweed_diagnostics_unavailable(self):
+        out = io.StringIO()
+        with patch('stand_runtime.subprocess.run', side_effect=subprocess.TimeoutExpired([], 20)), contextlib.redirect_stdout(out):
+            seaweed_diagnostics(['docker', 'compose'], {}, Path('.'))
+        self.assertIn('logs unavailable', out.getvalue())
 
     def test_otp_recipient_and_purpose(self):
         msg = EmailMessage()

@@ -9,6 +9,8 @@ import signal
 import subprocess
 import tempfile
 
+from stand_runtime import write_s3_config, seaweed_diagnostics
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -33,7 +35,7 @@ def main():
         directory = Path(directory).resolve()
         password, access, secret = secrets.token_hex(32), secrets.token_hex(16), secrets.token_hex(32)
         jwt = base64.b64encode(secrets.token_bytes(32)).decode('ascii')
-        private_json(directory/'s3.json', {'identities': [{'name': 'ci', 'credentials': [
+        write_s3_config(directory/'s3.json', {'identities': [{'name': 'ci', 'credentials': [
             {'accessKey': access, 'secretKey': secret}], 'actions': ['Admin', 'Read', 'Write', 'List', 'Tagging']}]})
         env.update(CI_DB_PASSWORD=password, CI_RUNTIME=str(directory))
         cmd = ['docker', 'compose', '--env-file', '/dev/null', '--project-directory', str(ROOT),
@@ -73,6 +75,9 @@ def main():
                        GEOGUIDE_DATABASE_AUTH_JWT_SECRET=jwt)
             # make receives fresh credentials in environment, not argv or repository files.
             subprocess.run(['make', 'test-integration'], env=env, cwd=ROOT, check=True)
+        except (Exception, KeyboardInterrupt):
+            seaweed_diagnostics(cmd, env, ROOT)
+            raise
         finally:
             compose('down', '--volumes', '--remove-orphans', timeout=120)
             print('PASS isolated integration resources removed', flush=True)

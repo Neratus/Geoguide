@@ -9,7 +9,7 @@
 | `go test | tee | golurectl` мог вернуть статус последнего процесса | `go-test-report.py` сохраняет статус `go test`, независимо формирует Allure и JUnit, возвращает ненулевой статус при ошибке теста, конвертера, пустом прогоне или невалидном JUnit. |
 | `test-unit` использовал `postgres`; `test-integration` — несуществующий для этих tests тег `integration` | Unit без тегов PG/Redis, integration с `postgres,redis`, оба включают delivery/pkg/infra/cmd/domain/repository/usecase. E2E запускается отдельно. Тег `go_tarantool_ssl_disable` используется для сборки не-Tarantool тестового контура. |
 | Workflow запускал рабочий compose, передавал `APP_URL`, а legacy E2E читал `E2E_APP_URL` | Unit без Docker; integration в отдельном compose; legacy E2E явно `E2E_MODE=embedded` с Testcontainers. |
-| Фиксированный пароль `testuser`, пароль PostgreSQL в CI compose, вывод пароля при seed | Случайные пароли и ключи в каждом запуске; временные файлы с 0600; E2E seed не печатает пароль. |
+| Фиксированный пароль `testuser`, пароль PostgreSQL в CI compose, вывод пароля при seed | Случайные пароли и ключи в каждом запуске; временные файлы с 0600 (кроме `s3.json`: 0644 внутри каталога 0700); E2E seed не печатает пароль. |
 | Общий итог проверял только `failure` | `Required Test Gate` требует success каждого обязательного job (build/unit/integration/e2e), включая обработку skipped/cancelled. |
 | Download-artifact с merge-multiple мог перезаписать одинаковые junit.xml | Отдельный каталог на каждый artifact. Allure Pages и история сохранены для push в default branch; summary и raw artifacts доступны на остальных запусках. |
 
